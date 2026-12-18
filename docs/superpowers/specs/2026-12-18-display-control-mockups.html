@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>見た目の案（2026-12-18）</title>
+<!-- 設計書 2026-12-18-display-control-design.md の「見た目」で見比べた案。Mac は B、Windows は C を選んだ -->
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; background: #f5f5f7; color: #1d1d1f; }
+  .subtitle { color: #6e6e73; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+  .card { background: #fff; border: 1px solid #d1d1d6; border-radius: 12px; overflow: hidden; }
+  .card-body { padding: 1rem; }
+  .card-body p { color: #6e6e73; font-size: .85rem; }
+</style>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700&family=IBM+Plex+Sans+JP:wght@400;600&family=Murecho:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+  .stage { display:flex; justify-content:center; padding:24px 8px; }
+  .k { display:inline-block; min-width:1.4em; padding:0 .3em; border-radius:4px; text-align:center; font-variant-numeric: tabular-nums; }
+
+  /* A スイッチャー */
+  .a-stage { background:#1a1c1e; }
+  .a { width:288px; background:#26282b; border-radius:14px; padding:14px; box-shadow: inset 0 1px 0 #3a3d41, 0 18px 40px rgba(0,0,0,.45); font-family:'Zen Kaku Gothic New',sans-serif; color:#c9cbce; }
+  .a-head { display:flex; justify-content:space-between; align-items:center; font-size:12px; margin:0 2px 12px; color:#8d9095; }
+  .a-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .a-key { position:relative; height:92px; border-radius:10px; background:linear-gradient(#3a3d42,#303337); box-shadow: inset 0 1px 0 #4b4f55, 0 3px 0 #17191b; display:flex; flex-direction:column; justify-content:space-between; padding:10px 11px; cursor:pointer; }
+  .a-key svg { stroke:#8d9095; }
+  .a-key .nm { font-family:'Saira Condensed',sans-serif; font-weight:700; font-size:22px; letter-spacing:.02em; color:#e8e9eb; line-height:1; }
+  .a-key .sc { position:absolute; right:10px; top:10px; font-size:11px; color:#7b7f85; }
+  .a-key.on { background:linear-gradient(#4a3a1a,#3b2f17); box-shadow: inset 0 1px 0 #6b5526, 0 1px 0 #17191b, 0 0 22px rgba(255,176,32,.35); transform:translateY(2px); }
+  .a-key.on .nm { color:#ffc24d; } .a-key.on svg { stroke:#ffb020; }
+  .a-foot { margin-top:12px; font-size:12px; color:#8d9095; display:flex; justify-content:space-between; }
+
+  /* B 端子のかたち */
+  .b-stage { background:linear-gradient(135deg,#c9d3e3,#e9e4dc); }
+  .b { width:300px; background:rgba(248,249,251,.86); backdrop-filter:blur(20px); border-radius:12px; padding:8px; box-shadow:0 0 0 .5px rgba(0,0,0,.15), 0 12px 32px rgba(40,50,70,.22); font-family:'IBM Plex Sans JP',sans-serif; color:#1f2430; }
+  .b-row { display:flex; align-items:center; gap:14px; padding:10px 12px; border-radius:8px; cursor:pointer; }
+  .b-row:hover, .b-row.on { background:#2f5bea; color:#fff; }
+  .b-row.on svg, .b-row:hover svg { stroke:#fff; }
+  .b-row svg { stroke:#2f5bea; flex:none; }
+  .b-row .nm { font-weight:600; font-size:15px; flex:1; }
+  .b-row .k { font-size:12px; background:rgba(31,36,48,.07); color:#5a6070; }
+  .b-row.on .k { background:rgba(255,255,255,.2); color:#fff; }
+  .b-sep { height:1px; background:rgba(31,36,48,.1); margin:6px 10px; }
+  .b-set { padding:8px 12px; font-size:13px; color:#5a6070; }
+
+  /* C OLED の黒 */
+  .c-stage { background:#000; }
+  .c { width:320px; background:#000; border-radius:18px; padding:22px 18px 16px; box-shadow:0 0 0 1px #1c1c1f; font-family:'Murecho',sans-serif; color:#f2f2f2; }
+  .c-arc { display:flex; justify-content:space-between; align-items:flex-end; height:120px; }
+  .c-in { width:66px; display:flex; flex-direction:column; align-items:center; gap:10px; cursor:pointer; }
+  .c-in:nth-child(1),.c-in:nth-child(4){ margin-bottom:22px; }
+  .c-in:nth-child(2),.c-in:nth-child(3){ margin-bottom:0; }
+  .c-in svg { stroke:#6e6e76; }
+  .c-in .nm { font-weight:500; font-size:12px; color:#9a9aa3; }
+  .c-in .bar { width:44px; height:3px; border-radius:2px; background:#26262b; }
+  .c-in.on svg { stroke:#fff; } .c-in.on .nm { color:#fff; }
+  .c-in.on .bar { background:linear-gradient(90deg,#7b6cff,#38d6ff); box-shadow:0 0 14px #5aa8ff; width:56px; }
+  .c-curve { height:26px; margin:6px -6px 0; border-top:1px solid #2a2a30; border-radius:50% 50% 0 0 / 100% 100% 0 0; }
+  .c-foot { display:flex; justify-content:space-between; font-size:12px; color:#6e6e76; font-weight:300; }
+</style>
+
+<h2>見た目の案（Mac は B、Windows は C を選んだ）</h2>
+<p class="subtitle">メニューバー（Windows はタスクトレイ）のアイコンから開くパネルです。どれも、押した端子がその場で光り、切り替えの合図になります（今の入力は出しません）。右上や右端の記号はショートカットの例です。</p>
+
+<div class="cards">
+  <div class="card" data-choice="a">
+    <div class="card-image a-stage"><div class="stage">
+      <div class="a">
+        <div class="a-head"><span>入力を切り替える</span><span>⚙</span></div>
+        <div class="a-grid">
+          <div class="a-key on"><svg width="34" height="16" viewBox="0 0 34 16" fill="none" stroke-width="2"><rect x="1" y="1" width="32" height="14" rx="7"/></svg><span class="nm">USB-C</span><span class="sc">⌃⌥1</span></div>
+          <div class="a-key"><svg width="34" height="16" viewBox="0 0 34 16" fill="none" stroke-width="2"><path d="M1 1h32v8l-6 6H1z"/></svg><span class="nm">DisplayPort</span><span class="sc">⌃⌥2</span></div>
+          <div class="a-key"><svg width="34" height="16" viewBox="0 0 34 16" fill="none" stroke-width="2"><path d="M1 1h32v8l-4 6H5l-4-6z"/></svg><span class="nm">HDMI 1</span><span class="sc">⌃⌥3</span></div>
+          <div class="a-key"><svg width="34" height="16" viewBox="0 0 34 16" fill="none" stroke-width="2"><path d="M1 1h32v8l-4 6H5l-4-6z"/></svg><span class="nm">HDMI 2</span><span class="sc">⌃⌥4</span></div>
+        </div>
+        <div class="a-foot"><span>LG 45GX950A</span><span>USB-C に切り替えました</span></div>
+      </div>
+    </div></div>
+    <div class="card-body"><h3>A. スイッチャー</h3><p>放送局の映像スイッチャーのような、押し込むキー。押したキーだけが琥珀色に灯る。濃いグラファイト、端子名は細長い工業系の書体。道具らしい手応えが強い</p></div>
+  </div>
+
+  <div class="card" data-choice="b">
+    <div class="card-image b-stage"><div class="stage">
+      <div class="b">
+        <div class="b-row"><svg width="30" height="14" viewBox="0 0 34 16" fill="none" stroke-width="2"><rect x="1" y="1" width="32" height="14" rx="7"/></svg><span class="nm">USB-C</span><span class="k">⌃⌥1</span></div>
+        <div class="b-row on"><svg width="30" height="14" viewBox="0 0 34 16" fill="none" stroke-width="2"><path d="M1 1h32v8l-6 6H1z"/></svg><span class="nm">DisplayPort</span><span class="k">⌃⌥2</span></div>
+        <div class="b-row"><svg width="30" height="14" viewBox="0 0 34 16" fill="none" stroke-width="2"><path d="M1 1h32v8l-4 6H5l-4-6z"/></svg><span class="nm">HDMI 1</span><span class="k">⌃⌥3</span></div>
+        <div class="b-row"><svg width="30" height="14" viewBox="0 0 34 16" fill="none" stroke-width="2"><path d="M1 1h32v8l-4 6H5l-4-6z"/></svg><span class="nm">HDMI 2</span><span class="k">⌃⌥4</span></div>
+        <div class="b-sep"></div>
+        <div class="b-set">ショートカットを設定…</div>
+      </div>
+    </div></div>
+    <div class="card-body"><h3>B. 端子のかたち</h3><p>OS のメニューになじむ、すりガラスの一覧。端子の差し込み口の形を記号にして、名前の横に置く。目立たず、毎日の道具として静か。ライトとダークは OS に合わせる</p></div>
+  </div>
+
+  <div class="card" data-choice="c">
+    <div class="card-image c-stage"><div class="stage">
+      <div class="c">
+        <div class="c-arc">
+          <div class="c-in"><svg width="30" height="14" viewBox="0 0 34 16" fill="none" stroke-width="2"><rect x="1" y="1" width="32" height="14" rx="7"/></svg><span class="nm">USB-C</span><span class="bar"></span></div>
+          <div class="c-in"><svg width="30" height="14" viewBox="0 0 34 16" fill="none" stroke-width="2"><path d="M1 1h32v8l-6 6H1z"/></svg><span class="nm">DP</span><span class="bar"></span></div>
+          <div class="c-in on"><svg width="30" height="14" viewBox="0 0 34 16" fill="none" stroke-width="2"><path d="M1 1h32v8l-4 6H5l-4-6z"/></svg><span class="nm">HDMI 1</span><span class="bar"></span></div>
+          <div class="c-in"><svg width="30" height="14" viewBox="0 0 34 16" fill="none" stroke-width="2"><path d="M1 1h32v8l-4 6H5l-4-6z"/></svg><span class="nm">HDMI 2</span><span class="bar"></span></div>
+        </div>
+        <div class="c-curve"></div>
+        <div class="c-foot"><span>⌃⌥1〜4 で切り替え</span><span>設定</span></div>
+      </div>
+    </div></div>
+    <div class="card-body"><h3>C. 有機 EL の黒</h3><p>有機 EL の真っ黒を背景に、4つの端子を曲面モニターのように弧に並べる。押した端子の下の線が光る。いちばん見た目に振っていて、ゲーミングの雰囲気</p></div>
+  </div>
+</div>
+</body>
+</html>
