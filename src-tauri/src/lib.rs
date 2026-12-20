@@ -6,7 +6,7 @@ pub mod switcher;
 pub mod worker;
 
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver};
 use std::time::Instant;
 
 use serde::Deserialize;
@@ -21,24 +21,7 @@ use panel::{PANEL, PanelState, SETTINGS};
 use settings::Settings;
 use shortcuts::{Registrar, ShortcutState};
 use switcher::Switcher;
-use worker::{Job, Reporter, SwitchResult, Worker, initialize_autostart};
-
-/// The way to the worker thread. Sending never blocks, so the main thread can do it.
-struct Jobs(Sender<Job>);
-
-impl Jobs {
-    fn send(&self, job: Job) {
-        // It fails only when the app is ending.
-        let _ = self.0.send(job);
-    }
-
-    fn resume_shortcuts(&self) {
-        self.send(Job::SetPaused {
-            paused: false,
-            reply: Box::new(|()| {}),
-        });
-    }
-}
+use worker::{Job, Jobs, Reporter, SwitchResult, Worker, initialize_autostart};
 
 struct OsShortcuts(AppHandle);
 
@@ -125,52 +108,49 @@ fn queue_shortcut_command(invoke: &Invoke) -> bool {
     let webview = invoke.message.webview_ref();
     let resolver = invoke.resolver.clone();
     let body = invoke.message.payload();
-    let job = match invoke.message.command() {
-        "get_shortcuts" => Ok(Job::GetShortcuts {
-            reply: Box::new(|states| resolver.resolve(states)),
+    let jobs = webview.state::<Jobs>();
+    let queued = match invoke.message.command() {
+        "get_shortcuts" => {
+            let reply = Box::new(|states| resolver.resolve(states));
+            jobs.send(Job::GetShortcuts { reply });
+            Ok(())
+        }
+        "set_shortcut" => args(body).map(|args: SetShortcutArgs| {
+            jobs.send(Job::SetShortcut {
+                target: args.target,
+                accelerator: args.accelerator,
+                reply: Box::new(|result| resolver.respond(result.map_err(InvokeError::from))),
+            });
         }),
-        "set_shortcut" => args(body).map(|args: SetShortcutArgs| Job::SetShortcut {
-            target: args.target,
-            accelerator: args.accelerator,
-            reply: Box::new(|result| resolver.respond(result.map_err(InvokeError::from))),
-        }),
-        "set_shortcuts_paused" => args(body).map(|args: SetPausedArgs| Job::SetPaused {
-            // Losing the focus resumes the shortcuts. When that came first, this call is late and
-            // would leave them paused.
-            paused: args.paused && settings_focused(webview.app_handle()),
-            reply: Box::new(|()| resolver.resolve(())),
+        "set_shortcuts_paused" => args(body).map(|args: SetPausedArgs| {
+            let reply = |result: Result<(), _>| resolver.respond(result.map_err(InvokeError::from));
+            jobs.set_paused(args.paused, Box::new(reply));
         }),
         _ => return false,
     };
-    match job {
-        Ok(job) => webview.state::<Jobs>().send(job),
-        Err(error) => invoke.resolver.clone().invoke_error(error),
+    if let Err(error) = queued {
+        invoke.resolver.clone().invoke_error(error);
     }
     true
 }
 
-fn settings_focused(app: &AppHandle) -> bool {
-    app.get_webview_window(SETTINGS)
-        .is_some_and(|window| window.is_focused().unwrap_or(false))
-}
-
 fn on_window_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
-    let closing = match event {
+    let (focused, closing) = match event {
+        WindowEvent::Focused(focused) => (*focused, false),
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            true
+            (false, true)
         }
-        WindowEvent::Focused(false) => false,
         _ => return,
     };
     match window.label() {
-        PANEL => panel::hide(app),
+        PANEL if !focused => panel::hide(app),
         SETTINGS => {
             if closing {
                 let _ = window.hide();
             }
-            app.state::<Jobs>().resume_shortcuts();
+            app.state::<Jobs>().settings_focus_changed(focused);
         }
         _ => {}
     }
@@ -198,7 +178,6 @@ fn start_worker(app: &AppHandle, queue: Receiver<Job>) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let (jobs, queue) = mpsc::channel();
-    let shortcut_jobs = Jobs(jobs.clone());
     let other_commands: Box<dyn Fn(Invoke) -> bool + Send + Sync> =
         Box::new(tauri::generate_handler![
             connected_monitors,
@@ -219,9 +198,9 @@ pub fn run() {
         )
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(move |_, shortcut, event| {
+                .with_handler(|app, shortcut, event| {
                     if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                        shortcut_jobs.send(Job::ShortcutPressed {
+                        app.state::<Jobs>().send(Job::ShortcutPressed {
                             accelerator: shortcut.into_string(),
                             pressed_at: Instant::now(),
                         });
@@ -229,7 +208,7 @@ pub fn run() {
                 })
                 .build(),
         )
-        .manage(Jobs(jobs))
+        .manage(Jobs::new(jobs))
         .manage(Arc::new(Switcher::new(platform_link())))
         .manage(PanelState::default())
         .invoke_handler(move |invoke| queue_shortcut_command(&invoke) || other_commands(invoke))

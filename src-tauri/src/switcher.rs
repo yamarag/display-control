@@ -19,6 +19,12 @@ struct LastSent {
     at: Instant,
 }
 
+impl LastSent {
+    fn is_repeated_by(&self, key: &str, now: Instant) -> bool {
+        self.key == key && now.saturating_duration_since(self.at) < REPEAT_WINDOW
+    }
+}
+
 pub struct Switcher {
     link: Box<dyn MonitorLink>,
     /// Held while the link is in use, so only one caller talks to the monitors at a time.
@@ -38,13 +44,19 @@ impl Switcher {
         self.link.connected()
     }
 
+    /// Whether `switch` would ignore this press. It does not look at the monitors.
+    pub fn is_repeat(&self, target: Target, now: Instant) -> bool {
+        self.lock()
+            .as_ref()
+            .is_some_and(|last| last.is_repeated_by(&target.key(), now))
+    }
+
     /// Sends the command once. `now` is the time of the press.
     pub fn switch(&self, target: Target, now: Instant) -> Result<Outcome, SwitchError> {
         let mut last_sent = self.lock();
         let key = target.key();
         if let Some(last) = &*last_sent
-            && last.key == key
-            && now.saturating_duration_since(last.at) < REPEAT_WINDOW
+            && last.is_repeated_by(&key, now)
         {
             return Ok(Outcome::Ignored);
         }
@@ -154,6 +166,31 @@ mod tests {
             ]
         );
         assert_eq!(link.sent(), ["first/usbC"]);
+    }
+
+    #[test]
+    fn is_repeat_answers_like_switch() {
+        let link = FakeLink::default();
+        let switcher = Switcher::new(Box::new(link.clone()));
+        let start = Instant::now();
+        let after = |ms| start + Duration::from_millis(ms);
+        let [first, other] =
+            ["first/usbC", "first/displayPort"].map(|key| Target::parse(TEST_MODELS, key).unwrap());
+
+        link.results
+            .lock()
+            .unwrap()
+            .push_back(Err(SwitchError::SendFailed));
+        assert!(!switcher.is_repeat(first, start));
+        switcher.switch(first, start).unwrap_err();
+        assert!(!switcher.is_repeat(first, start), "a failed send counts");
+
+        switcher.switch(first, start).unwrap();
+        assert!(switcher.is_repeat(first, after(1499)));
+        assert!(!switcher.is_repeat(first, after(1500)));
+        assert!(!switcher.is_repeat(other, after(100)));
+        // Asking sends nothing: only the failed send and the good one.
+        assert_eq!(link.sent().len(), 2);
     }
 
     #[test]

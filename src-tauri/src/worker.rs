@@ -7,7 +7,8 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::mpsc::Receiver;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender};
 use std::time::Instant;
 
 use serde::Serialize;
@@ -17,7 +18,7 @@ use crate::settings::Settings;
 use crate::shortcuts::{Registrar, ShortcutBook, ShortcutError, ShortcutState};
 use crate::switcher::{Outcome, Switcher};
 
-/// Called once on the worker thread with the answer.
+/// Called once with the answer.
 pub type Reply<T> = Box<dyn FnOnce(T) + Send>;
 
 pub enum Job {
@@ -42,6 +43,60 @@ pub enum Job {
         paused: bool,
         reply: Reply<()>,
     },
+}
+
+/// The shortcuts were not paused because the settings window does not have the focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PauseError {
+    NotFocused,
+}
+
+/// The way to the worker thread, used on the main thread. Nothing here blocks.
+pub struct Jobs {
+    queue: Sender<Job>,
+    /// Follows the window's focus events. Asking the window does not work on Windows: there the
+    /// page inside the window has the focus, not the window itself.
+    settings_focused: AtomicBool,
+}
+
+impl Jobs {
+    pub fn new(queue: Sender<Job>) -> Self {
+        Self {
+            queue,
+            settings_focused: AtomicBool::new(false),
+        }
+    }
+
+    pub fn send(&self, job: Job) {
+        // It fails only when the app is ending.
+        let _ = self.queue.send(job);
+    }
+
+    /// Call it for every focus event of the settings window, and with `false` when it closes.
+    /// Without the focus the shortcuts always work, even if the page does not resume them.
+    pub fn settings_focus_changed(&self, focused: bool) {
+        self.settings_focused.store(focused, Ordering::Relaxed);
+        if !focused {
+            self.send(Job::SetPaused {
+                paused: false,
+                reply: Box::new(|()| {}),
+            });
+        }
+    }
+
+    /// Pauses the shortcuts only while the settings window has the focus. Losing it is what
+    /// resumes them for sure, so a pause that comes after that would stay forever.
+    pub fn set_paused(&self, paused: bool, reply: Reply<Result<(), PauseError>>) {
+        if paused && !self.settings_focused.load(Ordering::Relaxed) {
+            reply(Err(PauseError::NotFocused));
+            return;
+        }
+        self.send(Job::SetPaused {
+            paused,
+            reply: Box::new(|()| reply(Ok(()))),
+        });
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -117,6 +172,12 @@ impl<R: Registrar, U: Reporter> Worker<R, U> {
         // The press can have been on its way when the shortcuts were paused or changed.
         let candidates = self.book.targets_for(accelerator);
         if self.book.is_paused() || candidates.is_empty() {
+            return;
+        }
+        // Asked before looking at the monitors: just after a switch they may not answer, and a
+        // repeated press must not end in an error.
+        let is_repeat = |target: &Target| self.switcher.is_repeat(*target, pressed_at);
+        if candidates.iter().any(is_repeat) {
             return;
         }
         let target = self
@@ -268,22 +329,24 @@ mod tests {
         Target::parse(TEST_MODELS, key).unwrap()
     }
 
-    /// A link to the given models that records what was sent.
+    type Connected = Result<Vec<&'static Model>, SwitchError>;
+
+    /// A link to the given models that records what was sent. Tests can change its answers.
     #[derive(Clone)]
     struct FakeLink {
-        connected: Result<Vec<&'static Model>, SwitchError>,
-        switch: Result<(), SwitchError>,
+        connected: Arc<Mutex<Connected>>,
+        switch: Arc<Mutex<Result<(), SwitchError>>>,
         sent: Arc<Mutex<Vec<String>>>,
     }
 
     impl MonitorLink for FakeLink {
-        fn connected(&self) -> Result<Vec<&'static Model>, SwitchError> {
-            self.connected.clone()
+        fn connected(&self) -> Connected {
+            self.connected.lock().unwrap().clone()
         }
 
         fn switch(&self, target: Target) -> Result<(), SwitchError> {
             self.sent.lock().unwrap().push(target.key());
-            self.switch
+            *self.switch.lock().unwrap()
         }
     }
 
@@ -331,13 +394,10 @@ mod tests {
     }
 
     impl Bench {
-        fn new(
-            connected: Result<Vec<&'static Model>, SwitchError>,
-            switch: Result<(), SwitchError>,
-        ) -> Self {
+        fn new(connected: Connected, switch: Result<(), SwitchError>) -> Self {
             let link = FakeLink {
-                connected,
-                switch,
+                connected: Arc::new(Mutex::new(connected)),
+                switch: Arc::new(Mutex::new(switch)),
                 sent: Arc::default(),
             };
             let registrar = FakeRegistrar::default();
@@ -486,6 +546,49 @@ mod tests {
         assert_eq!(
             bench.reports(),
             [Report::Switch(Some("first/usbC".into()), None, false)]
+        );
+    }
+
+    #[test]
+    fn a_repeated_shortcut_is_ignored_while_the_monitor_is_away() {
+        let mut bench = Bench::first_connected();
+        bench.press_shortcut(KEY_1, 0);
+        // Changing inputs, the monitor does not answer for a while.
+        *bench.link.connected.lock().unwrap() = Ok(vec![]);
+        bench.press_shortcut(KEY_1, 100);
+        bench.press_shortcut(KEY_1, 1499);
+        assert_eq!(
+            bench.reports(),
+            [Report::Switch(Some("first/usbC".into()), None, false)]
+        );
+        // Later it is a new press, and the missing monitor is worth telling.
+        bench.press_shortcut(KEY_1, 1500);
+        assert_eq!(
+            bench.reports(),
+            [Report::Switch(
+                None,
+                Some(SwitchError::MonitorNotFound),
+                true
+            )]
+        );
+    }
+
+    #[test]
+    fn a_shortcut_can_be_retried_right_after_a_failure() {
+        let mut bench = Bench::new(Ok(vec![]), Err(SwitchError::SendFailed));
+        bench.press_shortcut(KEY_1, 0);
+        *bench.link.connected.lock().unwrap() = Ok(vec![&TEST_MODELS[0]]);
+        bench.press_shortcut(KEY_1, 100);
+        *bench.link.switch.lock().unwrap() = Ok(());
+        bench.press_shortcut(KEY_1, 200);
+        let target = Some("first/usbC".to_string());
+        assert_eq!(
+            bench.reports(),
+            [
+                Report::Switch(None, Some(SwitchError::MonitorNotFound), true),
+                Report::Switch(target.clone(), Some(SwitchError::SendFailed), true),
+                Report::Switch(target, None, false),
+            ]
         );
     }
 
@@ -653,6 +756,59 @@ mod tests {
         drop(jobs);
         bench.worker.run(queue);
         assert_eq!(*bench.link.sent.lock().unwrap(), ["first/displayPort"]);
+    }
+
+    /// The pauses and resumes in the queue.
+    fn queued(queue: &Receiver<Job>) -> Vec<bool> {
+        let paused = |job| match job {
+            Job::SetPaused { paused, reply } => {
+                reply(());
+                paused
+            }
+            _ => panic!("not a pause"),
+        };
+        queue.try_iter().map(paused).collect()
+    }
+
+    #[test]
+    fn pausing_needs_the_focus_and_says_so_when_it_is_missing() {
+        let (sender, queue) = mpsc::channel();
+        let jobs = Jobs::new(sender);
+        let (answers, answered) = mpsc::channel();
+        let set_paused = |paused| {
+            let answers = answers.clone();
+            jobs.set_paused(paused, Box::new(move |a| answers.send(a).unwrap()));
+        };
+
+        // Before the window ever had the focus. The page hears at once that it is not paused.
+        set_paused(true);
+        assert_eq!(answered.try_recv(), Ok(Err(PauseError::NotFocused)));
+        assert!(queued(&queue).is_empty());
+
+        // With the focus, the page hears it only when the worker has done it.
+        jobs.settings_focus_changed(true);
+        set_paused(true);
+        assert!(answered.try_recv().is_err());
+        assert_eq!(queued(&queue), [true]);
+        assert_eq!(answered.try_recv(), Ok(Ok(())));
+
+        // Losing the focus resumes, and a pause that comes too late does nothing.
+        jobs.settings_focus_changed(false);
+        set_paused(true);
+        assert_eq!(queued(&queue), [false]);
+        assert_eq!(answered.try_recv(), Ok(Err(PauseError::NotFocused)));
+
+        // Resuming never needs the focus, and the focus can come back.
+        set_paused(false);
+        jobs.settings_focus_changed(true);
+        set_paused(true);
+        assert_eq!(queued(&queue), [false, true]);
+    }
+
+    #[test]
+    fn a_pause_error_is_sent_as_its_name() {
+        let error = serde_json::to_value(PauseError::NotFocused).unwrap();
+        assert_eq!(error, "notFocused");
     }
 
     #[test]
