@@ -1,6 +1,6 @@
 # display-control
 
-外部モニターの入力（USB-C・DisplayPort・HDMI）を、モニターのボタンを使わずに PC から切り替えるアプリ。メニューバーに常駐し、パネルのボタンかショートカットで切り替える。つないだ PC のどれからでも、今は別の PC を映しているモニターを自分の方へ切り替えられる。
+外部モニターの入力（USB-C・DisplayPort・HDMI）を、モニターのボタンを使わずに PC から切り替えるアプリ。メニューバーに常駐し、パネルのボタンかショートカットで切り替える。つないだ PC（今は Intel の Mac から）で、今は別の PC を映しているモニターを自分の方へ切り替えられる。
 
 - 設計書：`docs/superpowers/specs/`（中身の正本）
 - 実装計画：`docs/superpowers/plans/`
@@ -40,7 +40,7 @@
 bun run tauri build --bundles app
 ```
 
-`src-tauri/target/release/bundle/macos/` にできた `.app` を「アプリケーション」に入れて開く。
+`src-tauri/target/release/bundle/macos/` にできた `.app` を「アプリケーション」に入れてから、最初に開く。最初の起動は、そのときの場所をログイン時の自動起動に登録し、後から直さない。別の場所で開くと、その場所が登録される。
 
 ## リポジトリの中身
 
