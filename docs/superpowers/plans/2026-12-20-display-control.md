@@ -63,6 +63,7 @@ M4 の Mac mini への対応は [#3](https://github.com/yamarag/display-control/
 | `src-tauri/src/switcher.rs` | 1回だけ送ること、同時に押されたときの順番 |
 | `src-tauri/src/settings.rs` | 設定のファイルの読み書き |
 | `src-tauri/src/shortcuts.rs` | ショートカットの検査と登録 |
+| `src-tauri/src/worker.rs` | ショートカットと設定を扱い、命令を順に送るスレッド（主スレッドを待たせないため、Task 6 で足した） |
 | `src-tauri/src/panel.rs` | アイコン、パネルの開け閉めと位置 |
 | `src-tauri/src/lib.rs` | 組み立て、コマンド、自動起動 |
 | `src/lib/platform.ts` | OS の見分け |

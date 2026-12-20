@@ -1,11 +1,48 @@
 # display-control
 
-PC から DDC/CI で外部モニターを操作するアプリ。最初の版は、モニターの入力（HDMI・DisplayPort など）の切り替えが中心。Intel の Mac・Apple シリコンの Mac・Windows 11 で使う。
+外部モニターの入力（USB-C・DisplayPort・HDMI）を、モニターのボタンを使わずに PC から切り替えるアプリ。メニューバーに常駐し、パネルのボタンかショートカットで切り替える。つないだ PC のどれからでも、今は別の PC を映しているモニターを自分の方へ切り替えられる。
 
-いまは土台（Tauri と React）ができたところで、画面と機能はこれから足す。
-
-- 設計書：`docs/superpowers/specs/`（最初の設計で書く）
+- 設計書：`docs/superpowers/specs/`（中身の正本）
 - 実装計画：`docs/superpowers/plans/`
+
+## 使えるモニターと PC
+
+切り替えの命令は機種ごとに違うので、実機で確かめた機種だけを表（`src-tauri/src/monitor/models.rs`）に入れている。表にないモニターには何も送らない。
+
+| モニター                | 状態                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| LG UltraGear 45GX950A-B | 使える（HDMI 2 だけは実機で確かめていない）                                                                                          |
+| LG UltraGear 45GX950B-B | これから確かめて足す（[#4](https://github.com/yamarag/display-control/issues/4)）                                                    |
+| EIZO FlexScan EV2785    | これから確かめて足す（[#5](https://github.com/yamarag/display-control/issues/5)）。モニターの USB-C につないだ PC からだけ切り替える |
+| LG 43UD79T-B            | これから確かめて足す（[#6](https://github.com/yamarag/display-control/issues/6)）                                                    |
+
+| PC                   | 状態                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| Intel の Mac         | 使える                                                                                |
+| Windows 11（NVIDIA） | これから作る                                                                          |
+| Apple シリコンの Mac | 送り方を確かめてから足す（[#3](https://github.com/yamarag/display-control/issues/3)） |
+
+## 使い方
+
+- メニューバーのアイコンを押すと、つながっているモニターの入力がボタンで並ぶ。押すと、その入力に切り替える命令を送る。送れたら、そのボタンが光る
+- ショートカットは、最初は上の入力から順に `⌃⌥1`、`⌃⌥2`、…。パネルの「ショートカットを設定…」で変えられる
+- 違う機種には同じショートカットを使える。押したときに、つながっている方のモニターに送る
+- 今どの入力が映っているかは表示しない。モニターから正しく読み取れないため
+- アイコンを右クリックして「終了」で終わる
+
+インストールしたアプリは、最初の起動でログイン時の自動起動を登録する。止めるときは、システム設定の「ログイン項目」で外す。
+
+## Intel の Mac に入れる
+
+「手元で動かす」の準備をしてから作る。
+
+```bash
+bun run tauri build --bundles app
+```
+
+`src-tauri/target/release/bundle/macos/` にできた `.app` を「アプリケーション」に入れて開く。
+
+## リポジトリの中身
 
 | 場所                       | 中身                                                                                                                                                |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -49,23 +86,4 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 Cargo は `mise exec -- cargo ...` で動かす（Rust の版は `mise.toml`）。開発用の起動は `bun run tauri dev`。
 
-## 雛形から作った後にやること
-
-このアプリの最初のセッションで、上から順に行う。終わったら、この節は消してよい。
-
-1. このリポジトリを作ったときに済んでいること（ここでは何もしない）：リポジトリの作成、GitHub の設定（プルリクエストを共同作業者だけに、作業ブランチの自動削除、Dependabot alerts）、雛形の中身の取り込み
-2. ツールと依存を入れる（上の「手元で動かす」）
-3. 名前を置き換える：`package.json` の `name`、この README の見出しと説明
-4. 持ち主に頼む作業をイシューにする：ChatGPT のコードレビューの設定で、このリポジトリを自動レビューの対象に加える（ChatGPT と GitHub の連携でアクセスを許すリポジトリを絞っているときは、そこにも加える）
-5. 設計する：superpowers の進め方で、目的、画面の技術、データの置き場所（Supabase など）、中継役の要否、デザインを決め、設計書に書く。デザインは `DESIGN.md` の決め方（frontend-design の方針）に沿い、決まりを `DESIGN.md` に書く
-6. Tauri を足す
-   - 一時フォルダで、公式の作り方（`bun create tauri-app`。画面は選んだ技術のテンプレート、パッケージ管理は Bun）で作る
-   - `src/`・`src-tauri/`・`index.html`・画面の設定ファイル（`vite.config.ts`、画面用の `tsconfig` など）と、`package.json` の依存・スクリプトを取り込む。`package.json` のスクリプト名（`lint`・`typecheck`・`test`・`build`）は CI が使うので変えず、`build` を本物のビルドにする
-   - `tsconfig.json`・`eslint.config.js`・`vitest.config.ts` は、今の Node.js 用の設定（フックとテスト）を残して、画面用の設定を足す。`typecheck`（と `build` の中の型チェック）が画面のコードも調べるようにする（例：ルートの `tsconfig.json` から画面用と Node.js 用の設定を参照し、`tsc -b` で両方を調べる。game-collection が見本）。ESLint の対象（今は `**/*.ts`）と vitest の `include`（今は `tests/**/*.test.ts`）にも、画面のコード（`src/`、`.tsx`）を足す。足さないと、CI が通っても画面のコードが調べられない
-   - `mise.toml` に Rust（`components = "rustfmt,clippy"`）を足し、`.github/workflows/ci.yml` の `rust` を有効にする（`tauri.conf.json` の `frontendDist` は `bun run build` の出力を指す）
-   - `CLAUDE.md` の冒頭とテストの表（Rust）、この README の表とチェックを直す
-7. Supabase・中継役を足すとき：shared-workflows の README の「呼ぶ側の約束」に合わせ、game-collection（`supabase/`・`tests/integration/`・`relay/`、`CLAUDE.md` の「Supabase」「中継役」の節）を見本にする
-   - `mise.toml`（Supabase CLI）、`.github/workflows/ci.yml` のジョブ（`supabase`・`worker`）、`package.json`（`test:integration`、`workspaces`）、`.env.example`
-   - 中継役なら、`scripts/setup-worktree.sh` に `relay/.dev.vars` のコピーを足し、`tests/scripts/setup-worktree.test.ts` も直す
-   - `CLAUDE.md` の節とテストの表、この README の表とチェック
-8. このアプリならではのレビューの観点があれば、`AGENTS.md` の `## Code Review Rules` に足す（足し方は `CLAUDE.md` の「レビューの観点」）
+実機のモニターに命令を送る試験は、ふだんは走らない（`#[ignore]`）。走らせ方と注意は `CLAUDE.md` の「Tauri と実機の試験」にある。
