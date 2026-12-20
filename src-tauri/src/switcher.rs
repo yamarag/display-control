@@ -1,0 +1,266 @@
+//! Sends one command per press, one press at a time.
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use crate::monitor::{Model, MonitorLink, SwitchError, Target};
+
+/// Presses of the same input within this time after it was sent are ignored.
+pub const REPEAT_WINDOW: Duration = Duration::from_millis(1500);
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Sent,
+    Ignored,
+}
+
+struct LastSent {
+    key: String,
+    at: Instant,
+}
+
+pub struct Switcher {
+    link: Box<dyn MonitorLink>,
+    /// Held while the link is in use, so only one caller talks to the monitors at a time.
+    last_sent: Mutex<Option<LastSent>>,
+}
+
+impl Switcher {
+    pub fn new(link: Box<dyn MonitorLink>) -> Self {
+        Self {
+            link,
+            last_sent: Mutex::new(None),
+        }
+    }
+
+    pub fn connected(&self) -> Result<Vec<&'static Model>, SwitchError> {
+        let _guard = self.lock();
+        self.link.connected()
+    }
+
+    /// Sends the command once. `now` is the time of the press.
+    pub fn switch(&self, target: Target, now: Instant) -> Result<Outcome, SwitchError> {
+        let mut last_sent = self.lock();
+        let key = target.key();
+        if let Some(last) = &*last_sent
+            && last.key == key
+            && now.saturating_duration_since(last.at) < REPEAT_WINDOW
+        {
+            return Ok(Outcome::Ignored);
+        }
+        self.link.switch(target)?;
+        *last_sent = Some(LastSent { key, at: now });
+        Ok(Outcome::Sent)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Option<LastSent>> {
+        // The value is only replaced after a send, so it is valid even if the link panicked.
+        self.last_sent
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::VecDeque;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+
+    use crate::monitor::{Connector, Method, ModelInput};
+
+    static INPUTS: &[ModelInput] = &[
+        ModelInput {
+            id: "usbC",
+            name: "USB-C",
+            connector: Connector::UsbC,
+            value: 1,
+        },
+        ModelInput {
+            id: "displayPort",
+            name: "DisplayPort",
+            connector: Connector::DisplayPort,
+            value: 2,
+        },
+    ];
+
+    static TEST_MODELS: &[Model] = &[
+        Model {
+            id: "first",
+            name: "First",
+            method: Method::EizoUsb { product_id: 1 },
+            inputs: INPUTS,
+        },
+        Model {
+            id: "second",
+            name: "Second",
+            method: Method::EizoUsb { product_id: 2 },
+            inputs: INPUTS,
+        },
+    ];
+
+    /// Records the keys it was asked to send and returns the queued results, then `Ok`.
+    #[derive(Clone, Default)]
+    struct FakeLink {
+        sent: Arc<Mutex<Vec<String>>>,
+        results: Arc<Mutex<VecDeque<Result<(), SwitchError>>>>,
+    }
+
+    impl FakeLink {
+        fn sent(&self) -> Vec<String> {
+            self.sent.lock().unwrap().clone()
+        }
+    }
+
+    impl MonitorLink for FakeLink {
+        fn connected(&self) -> Result<Vec<&'static Model>, SwitchError> {
+            Ok(TEST_MODELS.iter().collect())
+        }
+
+        fn switch(&self, target: Target) -> Result<(), SwitchError> {
+            self.sent.lock().unwrap().push(target.key());
+            self.results.lock().unwrap().pop_front().unwrap_or(Ok(()))
+        }
+    }
+
+    /// Presses the keys at the given milliseconds and returns the outcomes.
+    fn press(link: &FakeLink, presses: &[(u64, &str)]) -> Vec<Result<Outcome, SwitchError>> {
+        let switcher = Switcher::new(Box::new(link.clone()));
+        let start = Instant::now();
+        presses
+            .iter()
+            .map(|(ms, key)| {
+                let target = Target::parse(TEST_MODELS, key).unwrap();
+                switcher.switch(target, start + Duration::from_millis(*ms))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn repeated_press_sends_once() {
+        let link = FakeLink::default();
+        let outcomes = press(
+            &link,
+            &[(0, "first/usbC"), (100, "first/usbC"), (1499, "first/usbC")],
+        );
+        assert_eq!(
+            outcomes,
+            [
+                Ok(Outcome::Sent),
+                Ok(Outcome::Ignored),
+                Ok(Outcome::Ignored)
+            ]
+        );
+        assert_eq!(link.sent(), ["first/usbC"]);
+    }
+
+    #[test]
+    fn same_input_is_sent_again_after_the_window() {
+        let link = FakeLink::default();
+        // The ignored press at 1000 ms does not extend the window.
+        let outcomes = press(
+            &link,
+            &[
+                (0, "first/usbC"),
+                (1000, "first/usbC"),
+                (1500, "first/usbC"),
+            ],
+        );
+        assert_eq!(
+            outcomes,
+            [Ok(Outcome::Sent), Ok(Outcome::Ignored), Ok(Outcome::Sent)]
+        );
+        assert_eq!(link.sent(), ["first/usbC", "first/usbC"]);
+    }
+
+    #[test]
+    fn different_input_is_sent_immediately() {
+        let link = FakeLink::default();
+        let outcomes = press(&link, &[(0, "first/usbC"), (100, "first/displayPort")]);
+        assert_eq!(outcomes, [Ok(Outcome::Sent), Ok(Outcome::Sent)]);
+        assert_eq!(link.sent(), ["first/usbC", "first/displayPort"]);
+    }
+
+    #[test]
+    fn same_connector_on_another_model_is_sent_immediately() {
+        let link = FakeLink::default();
+        let outcomes = press(&link, &[(0, "first/usbC"), (100, "second/usbC")]);
+        assert_eq!(outcomes, [Ok(Outcome::Sent), Ok(Outcome::Sent)]);
+        assert_eq!(link.sent(), ["first/usbC", "second/usbC"]);
+    }
+
+    #[test]
+    fn failed_press_does_not_block_the_retry() {
+        let link = FakeLink::default();
+        link.results
+            .lock()
+            .unwrap()
+            .push_back(Err(SwitchError::MonitorNotFound));
+        let outcomes = press(&link, &[(0, "first/usbC"), (100, "first/usbC")]);
+        assert_eq!(
+            outcomes,
+            [Err(SwitchError::MonitorNotFound), Ok(Outcome::Sent)]
+        );
+        assert_eq!(link.sent(), ["first/usbC", "first/usbC"]);
+    }
+
+    #[test]
+    fn connected_returns_the_models_of_the_link() {
+        let switcher = Switcher::new(Box::new(FakeLink::default()));
+        let ids: Vec<_> = switcher.connected().unwrap().iter().map(|m| m.id).collect();
+        assert_eq!(ids, ["first", "second"]);
+    }
+
+    /// Fails the test when two calls overlap.
+    #[derive(Default)]
+    struct OneAtATimeLink {
+        busy: AtomicBool,
+    }
+
+    impl OneAtATimeLink {
+        fn work(&self) {
+            assert!(!self.busy.swap(true, Ordering::SeqCst), "calls overlap");
+            thread::sleep(Duration::from_millis(20));
+            self.busy.store(false, Ordering::SeqCst);
+        }
+    }
+
+    impl MonitorLink for OneAtATimeLink {
+        fn connected(&self) -> Result<Vec<&'static Model>, SwitchError> {
+            self.work();
+            Ok(Vec::new())
+        }
+
+        fn switch(&self, _target: Target) -> Result<(), SwitchError> {
+            self.work();
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn presses_at_the_same_time_go_one_by_one() {
+        let switcher = Switcher::new(Box::new(OneAtATimeLink::default()));
+        let barrier = Barrier::new(4);
+        let now = Instant::now();
+        let mut outcomes = thread::scope(|scope| {
+            let press = |key| {
+                let (switcher, barrier) = (&switcher, &barrier);
+                scope.spawn(move || {
+                    barrier.wait();
+                    switcher.switch(Target::parse(TEST_MODELS, key).unwrap(), now)
+                })
+            };
+            let same = [press("first/usbC"), press("first/usbC")];
+            scope.spawn(|| {
+                barrier.wait();
+                switcher.connected()
+            });
+            barrier.wait();
+            same.map(|handle| handle.join().unwrap().unwrap())
+        });
+        outcomes.sort_by_key(|outcome| *outcome == Outcome::Ignored);
+        assert_eq!(outcomes, [Outcome::Sent, Outcome::Ignored]);
+    }
+}
