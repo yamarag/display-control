@@ -11,7 +11,7 @@ pub mod packet;
 use serde::Serialize;
 
 pub use edid::identify;
-pub use models::{Connector, MODELS, Method, Model, ModelInput, Target};
+pub use models::{Connector, MODELS, Method, Model, ModelInput, MonitorInfo, Target};
 pub use packet::switch_packet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

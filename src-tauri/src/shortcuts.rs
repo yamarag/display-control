@@ -196,6 +196,21 @@ impl<R: Registrar> ShortcutBook<R> {
         self.reconcile();
     }
 
+    pub fn is_paused(&self) -> bool {
+        self.paused
+    }
+
+    /// Puts back what `target` had before a `set`. Unlike `set` it never refuses: a combination
+    /// that another app holds comes back with its `InUse` error.
+    pub fn restore(&mut self, target: Target, accelerator: Option<String>) {
+        let key = target.key();
+        if let Some(entry) = self.entries.iter_mut().find(|e| e.target.key() == key) {
+            entry.parsed = accelerator.as_deref().and_then(|text| parse(text).ok());
+            entry.accelerator = accelerator;
+            self.reconcile();
+        }
+    }
+
     /// Inputs of every model that use this combination.
     pub fn targets_for(&self, accelerator: &str) -> Vec<Target> {
         let Ok(p) = parse(accelerator) else {
@@ -526,6 +541,33 @@ mod tests {
         assert_eq!(fake.registered().len(), 5);
         assert!(fake.registered().contains(&"Control+Alt+KeyZ".to_string()));
         assert_eq!(accel(&b, "alpha/usbC").as_deref(), Some("Control+Alt+KeyZ"));
+    }
+
+    #[test]
+    fn restore_brings_back_a_combination_that_is_in_use_elsewhere() {
+        let fake = FakeRegistrar::default();
+        fake.refuse("Control+Alt+Digit4");
+        let mut b = ShortcutBook::start(fake.clone(), TEST_MODELS, &BTreeMap::new());
+        let before = b.states();
+        b.set(target("alpha/hdmi2"), Some("Control+Alt+KeyZ".into()))
+            .unwrap();
+        b.restore(
+            target("alpha/hdmi2"),
+            Some("Control+Alt+Digit4".to_string()),
+        );
+        assert_eq!(b.states(), before);
+        assert_eq!(state(&b, "alpha/hdmi2").error, Some(ShortcutError::InUse));
+        assert!(!fake.registered().contains(&"Control+Alt+KeyZ".to_string()));
+    }
+
+    #[test]
+    fn the_text_of_a_pressed_shortcut_finds_its_targets() {
+        // The handler gets a `Shortcut`, not the text that was registered.
+        let (b, _) = book(&[("alpha/hdmi2", Some("Shift+Super+ArrowUp"))]);
+        for (text, count) in [("Control+Alt+Digit1", 2), ("Shift+Super+ArrowUp", 1)] {
+            let pressed: Shortcut = text.parse().unwrap();
+            assert_eq!(b.targets_for(&pressed.into_string()).len(), count);
+        }
     }
 
     #[test]

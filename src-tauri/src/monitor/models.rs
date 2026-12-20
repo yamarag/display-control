@@ -100,10 +100,72 @@ impl Target {
     }
 }
 
+/// A connected model as the windows get it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MonitorInfo {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub inputs: Vec<InputInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct InputInfo {
+    /// `Target::key()`.
+    pub target: String,
+    pub name: &'static str,
+    pub connector: Connector,
+}
+
+impl MonitorInfo {
+    /// One entry per model, even when the same model is connected twice.
+    pub fn list(connected: &[&'static Model]) -> Vec<MonitorInfo> {
+        let mut list: Vec<MonitorInfo> = Vec::new();
+        for model in connected {
+            if list.iter().any(|info| info.id == model.id) {
+                continue;
+            }
+            let inputs = model.inputs.iter().map(|input| InputInfo {
+                target: Target { model, input }.key(),
+                name: input.name,
+                connector: input.connector,
+            });
+            list.push(MonitorInfo {
+                id: model.id,
+                name: model.name,
+                inputs: inputs.collect(),
+            });
+        }
+        list
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    #[test]
+    fn the_same_model_twice_is_listed_once() {
+        let model = &MODELS[0];
+        let list = MonitorInfo::list(&[model, model]);
+        assert_eq!(list.len(), 1);
+        assert!(MonitorInfo::list(&[]).is_empty());
+    }
+
+    #[test]
+    fn monitor_info_has_the_shape_the_windows_expect() {
+        let list = serde_json::to_value(MonitorInfo::list(&[&MODELS[0]])).unwrap();
+        assert_eq!(list[0]["id"], "45gx950a");
+        assert_eq!(list[0]["name"], "45GX950A-B");
+        assert_eq!(
+            list[0]["inputs"][1],
+            serde_json::json!({
+                "target": "45gx950a/displayPort",
+                "name": "DisplayPort",
+                "connector": "displayPort",
+            })
+        );
+    }
 
     #[test]
     fn table_has_no_clashes() {
