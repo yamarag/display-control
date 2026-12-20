@@ -1,4 +1,6 @@
 pub mod monitor;
+pub mod settings;
+pub mod shortcuts;
 pub mod switcher;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
