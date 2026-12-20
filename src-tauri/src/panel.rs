@@ -1,5 +1,6 @@
 //! The tray icon, and opening, closing and placing the panel. Runs on the main thread only.
 
+use std::ops::RangeInclusive;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -118,9 +119,11 @@ pub fn should_open(visible: bool, since_hidden: Option<Duration>) -> bool {
 ///
 /// An icon in the Mac's menu bar is at the top of its screen, or above it while a full-screen app
 /// hides the menu bar, so the screen whose top is nearest wins. Each screen's pixels are counted
-/// with its own scale there, so the pixels of two screens can overlap. Then the one whose menu bar
-/// is as high as the icon wins.
+/// with its own scale there, so the pixels of two screens can overlap. If the
+/// icon would not be as high as a menu bar with a screen's scale, it is on another one.
 fn screen_of(icon: Rect, screens: &[Screen], in_menu_bar: bool) -> Option<Screen> {
+    /// Points. The height depends on the Mac and the macOS version.
+    const MENU_BAR_HEIGHT: RangeInclusive<f64> = 20.0..=42.0;
     let (x, y) = icon.center();
     if !in_menu_bar {
         let mut screens = screens.iter();
@@ -131,14 +134,11 @@ fn screen_of(icon: Rect, screens: &[Screen], in_menu_bar: bool) -> Option<Screen
     screens
         .iter()
         .filter(|Screen { bounds, .. }| (bounds.x..bounds.x + bounds.width).contains(&x))
-        .min_by_key(
-            |Screen {
-                 bounds, work_area, ..
-             }| {
-                let menu_bar = work_area.y - bounds.y;
-                (icon.y.abs_diff(bounds.y), menu_bar.abs_diff(icon.height))
-            },
-        )
+        .min_by_key(|Screen { bounds, scale, .. }| {
+            let height = f64::from(icon.height) / scale;
+            let wrong_scale = !MENU_BAR_HEIGHT.contains(&height);
+            (wrong_scale, icon.y.abs_diff(bounds.y))
+        })
         .copied()
 }
 
@@ -478,7 +478,7 @@ mod tests {
     }
 
     #[test]
-    fn overlapping_screens_are_told_apart_by_the_menu_bar() {
+    fn overlapping_screens_are_told_apart_by_the_scale() {
         // A 1440 point wide Retina screen, and a normal one to its right that starts at 1440.
         let retina = Screen {
             bounds: rect(0, 0, 2880, 1800),
@@ -499,5 +499,32 @@ mod tests {
             screen_of(rect(2400, 0, 30, 24), &screens, true),
             Some(normal)
         );
+    }
+
+    #[test]
+    fn overlapping_full_screen_spaces_are_told_apart_by_the_scale() {
+        // A Retina screen and a normal one to its right, with the menu bars hidden or just shown.
+        let full = |bounds, scale| Screen {
+            bounds,
+            work_area: bounds,
+            scale,
+        };
+        let retina = full(rect(0, 0, 4096, 2560), 2.0);
+        let normal = full(rect(2048, 0, 1920, 1080), 1.0);
+        for screens in [[retina, normal], [normal, retina]] {
+            for (retina_y, normal_y) in [(-62, -31), (0, 0)] {
+                let icon = rect(3394, retina_y, 68, 60);
+                assert_eq!(screen_of(icon, &screens, true), Some(retina));
+                let icon = rect(3394, normal_y, 34, 30);
+                assert_eq!(screen_of(icon, &screens, true), Some(normal));
+            }
+        }
+    }
+
+    #[test]
+    fn opens_at_the_top_when_the_icon_is_above_the_screen() {
+        let screen = rect(0, 0, 4096, 2560);
+        let position = panel_position(rect(2300, -62, 68, 60), PANEL_SIZE, screen);
+        assert_eq!(position, Point { x: 2174, y: 0 });
     }
 }
