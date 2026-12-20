@@ -43,7 +43,7 @@
 | 項目 | 内容 |
 | --- | --- |
 | モニター | LG 45GX950A-B（入力：USB-C・DisplayPort 2.1・HDMI 2.1 ×2） |
-| PC とつなぎ方 | Intel の MacBook Pro（Core i9-9980HK、AMD Radeon Pro 5300M、macOS 26）を USB-C。Windows 11 のデスクトップを、NVIDIA のグラフィックスボードの DisplayPort から直接。今後、別の Mac（Apple シリコンの見込み）を HDMI |
+| PC とつなぎ方 | Intel の MacBook Pro（Core i9-9980HK、AMD Radeon Pro 5300M、macOS 26）を USB-C。Windows 11 のデスクトップを、NVIDIA のグラフィックスボードの DisplayPort から直接。今後、M4 の Mac mini を HDMI |
 | 利用者 | 持ち主だけ |
 | リポジトリ | GitHub の公開リポジトリ。接続情報・秘密情報は含めない |
 | 技術 | 雛形（app-template）の決まり：Tauri、パッケージ管理は Bun、バージョンは mise で固定、CI は shared-workflows |
@@ -100,7 +100,7 @@ Windows 11（NVIDIA、DisplayPort）から：
 
 まだ確かめていないこと（どれも、つないだときや使う中で確かめる。実装は止めない）：
 
-1. 別の Mac（Apple シリコンの見込み、HDMI）からの切り替えと引き寄せ（[#3](https://github.com/yamarag/display-control/issues/3)）
+1. M4 の Mac mini（HDMI）からの切り替えと引き寄せ（[#3](https://github.com/yamarag/display-control/issues/3)）。本体の HDMI 端子から DDC を送れない Mac として [MonitorControl の説明](https://github.com/MonitorControl/MonitorControl#readme)が挙げるのは、2018年の Intel の Mac mini、M1 の全機種、標準の M2 の Mac mini で、M4 は入っていない。M4 の Mac mini の HDMI で LG 独自の命令を送れたという報告は見つかっていない。送れなければ、Mac mini の USB-C 端子から変換して HDMI につなぐ方法を試す
 2. HDMI 2（`0x91`）。この機種での報告の値で、ほかの3つは報告どおりだった
 3. 映っている PC が眠って、モニターが待機に入っているときに、命令が届くか
 
