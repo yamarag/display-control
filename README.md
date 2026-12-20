@@ -1,6 +1,6 @@
 # display-control
 
-外部モニターの入力（USB-C・DisplayPort・HDMI）を、モニターのボタンを使わずに PC から切り替えるアプリ。メニューバーに常駐し、パネルのボタンかショートカットで切り替える。つないだ PC（今は Intel の Mac から）で、今は別の PC を映しているモニターを自分の方へ切り替えられる。
+外部モニターの入力（USB-C・DisplayPort・HDMI）を、モニターのボタンを使わずに PC から切り替えるアプリ。メニューバーに常駐し、パネルのボタンかショートカットで切り替える。別の PC が映っているモニターも、自分の方へ切り替えられる。今使えるのは Intel の Mac だけで、Windows などはこれから足す。
 
 - 設計書：`docs/superpowers/specs/`（中身の正本）
 - 実装計画：`docs/superpowers/plans/`
