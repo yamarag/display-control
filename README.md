@@ -2,7 +2,7 @@
 
 PC から DDC/CI で外部モニターを操作するアプリ。最初の版は、モニターの入力（HDMI・DisplayPort など）の切り替えが中心。Intel の Mac・Apple シリコンの Mac・Windows 11 で使う。
 
-いまは設計の前（雛形から作った直後）。
+いまは設計の段階で、アプリの実装はまだない。
 
 - 設計書：`docs/superpowers/specs/`（最初の設計で書く）
 - 実装計画：`docs/superpowers/plans/`
