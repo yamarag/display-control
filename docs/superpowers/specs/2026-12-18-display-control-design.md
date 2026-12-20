@@ -268,7 +268,7 @@ Windows 11（NVIDIA、DisplayPort）から：
 - **ショートカット**：Tauri のグローバルショートカット。アプリが前に出ていなくても効く
 - **自動起動**：Tauri の自動起動の仕組みで、ログイン時に起動する
 - **モニターとのやりとり（Rust）**：送るバイト列を作る部分は共通にし、送る部分を OS ごとに分ける
-  - Intel の Mac：IOFramebuffer の I2C
+  - Intel の Mac：IOFramebuffer の I2C。I2C は、表にあるモニターへ命令を送るときだけ使う。モニターを探すときは、Mac が持っている EDID の写し（IORegistry）を読むだけにし、装置には触らない。2026-12-20 に、ケーブルを抜いた直後に全部の I2C の口へ問い合わせ、グラフィックスの切り替え中だった Mac が固まったと見られるため
   - Apple シリコンの Mac：IOAVService（Apple の非公開の仕組み。m1ddc などと同じ）
   - Windows：NVAPI（NVIDIA のドライバーに入っている `nvapi64.dll`）
   - EIZO：USB HID。Mac と Windows で同じ部品（`hidapi`）を使う。Apple シリコンの Mac でも同じ

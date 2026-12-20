@@ -1,15 +1,16 @@
 //! Sends commands over the I2C buses of the framebuffers, which work on Intel Macs.
+//!
+//! A bus is used for nothing but sending a command to a monitor in the table. Monitors are found by
+//! the EDID macOS keeps in the IORegistry, which does not touch the graphics hardware: asking every
+//! bus right after a cable was pulled once froze a Mac that was changing over to its other GPU.
 
-use std::ffi::{c_char, c_void};
-use std::ptr::null_mut;
+use std::ffi::{CStr, c_char, c_void};
+use std::ptr::{null, null_mut};
 
 use super::{
     MODELS, Method, Model, MonitorLink, SwitchError, Target, identify, only_one, switch_packet,
 };
 
-const EDID_WRITE_ADDRESS: u32 = 0xA0;
-const EDID_READ_ADDRESS: u32 = 0xA1;
-const EDID_REPLY_DELAY: u64 = 10_000_000;
 const MONITOR_WRITE_ADDRESS: u32 = 0x6E;
 
 // Values from IOKit/i2c/IOI2CInterface.h and IOKit/IOKitLib.h.
@@ -17,6 +18,9 @@ const NO_TRANSACTION: u32 = 0;
 const SIMPLE_TRANSACTION: u32 = 1;
 const NO_OPTIONS: u32 = 0;
 const MAIN_PORT_DEFAULT: u32 = 0;
+const SERVICE_PLANE: &CStr = c"IOService";
+const ITERATE_RECURSIVELY: u32 = 1;
+const UTF8: u32 = 0x0800_0100;
 const SUCCESS: i32 = 0;
 
 /// `IOI2CRequest` from IOKit/i2c/IOI2CInterface.h on 64-bit Macs.
@@ -59,6 +63,14 @@ unsafe extern "C" {
     ) -> i32;
     fn IOIteratorNext(iterator: u32) -> u32;
     fn IOObjectRelease(object: u32) -> i32;
+    fn IORegistryEntryGetParentEntry(entry: u32, plane: *const c_char, parent: *mut u32) -> i32;
+    fn IORegistryEntrySearchCFProperty(
+        entry: u32,
+        plane: *const c_char,
+        key: *const c_void,
+        allocator: *const c_void,
+        options: u32,
+    ) -> *const c_void;
     fn IOI2CInterfaceOpen(interface: u32, options: u32, connect: *mut *mut IOI2CConnect) -> i32;
     fn IOI2CInterfaceClose(connect: *mut IOI2CConnect, options: u32) -> i32;
     fn IOI2CSendRequest(
@@ -68,12 +80,56 @@ unsafe extern "C" {
     ) -> i32;
 }
 
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    fn CFStringCreateWithCString(
+        allocator: *const c_void,
+        string: *const c_char,
+        encoding: u32,
+    ) -> *const c_void;
+    fn CFGetTypeID(object: *const c_void) -> usize;
+    fn CFDataGetTypeID() -> usize;
+    fn CFDataGetLength(data: *const c_void) -> isize;
+    fn CFDataGetBytePtr(data: *const c_void) -> *const u8;
+    fn CFRelease(object: *const c_void);
+}
+
+/// A Core Foundation object, released when dropped.
+struct CfObject(*const c_void);
+
+impl CfObject {
+    fn new(object: *const c_void) -> Option<Self> {
+        (!object.is_null()).then(|| Self(object))
+    }
+
+    /// The bytes, if it is a `CFData`.
+    fn bytes(&self) -> Option<Vec<u8>> {
+        // SAFETY: `self.0` is a valid object, and the other calls follow only if it is a `CFData`.
+        // Its bytes are copied while it is alive.
+        unsafe {
+            if CFGetTypeID(self.0) != CFDataGetTypeID() {
+                return None;
+            }
+            let length = usize::try_from(CFDataGetLength(self.0)).ok()?;
+            let bytes = CFDataGetBytePtr(self.0);
+            (!bytes.is_null()).then(|| std::slice::from_raw_parts(bytes, length).to_vec())
+        }
+    }
+}
+
+impl Drop for CfObject {
+    fn drop(&mut self) {
+        // SAFETY: this value owns one reference to a valid object and is dropped once.
+        unsafe { CFRelease(self.0) };
+    }
+}
+
 /// An IOKit object, released when dropped.
 struct IoObject(u32);
 
 impl IoObject {
     fn new(object: u32) -> Option<Self> {
-        (object != 0).then_some(Self(object))
+        (object != 0).then(|| Self(object))
     }
 }
 
@@ -126,14 +182,6 @@ impl Bus {
         (status == SUCCESS && !connect.is_null()).then(|| Self(connect))
     }
 
-    fn read_edid(&self) -> Option<[u8; 128]> {
-        let offset = [0x00];
-        let mut edid = [0; 128];
-        let request = edid_request(&offset, &mut edid);
-        // SAFETY: both buffers outlive the call and have the lengths in the request.
-        unsafe { self.send(request) }.then_some(edid)
-    }
-
     fn write(&self, packet: &[u8; 7]) -> bool {
         // SAFETY: the packet outlives the call and has the length in the request.
         unsafe { self.send(write_request(packet)) }
@@ -156,17 +204,6 @@ impl Drop for Bus {
     fn drop(&mut self) {
         // SAFETY: `self.0` was opened by `open` and is closed once.
         unsafe { IOI2CInterfaceClose(self.0, NO_OPTIONS) };
-    }
-}
-
-fn edid_request(offset: &[u8; 1], edid: &mut [u8; 128]) -> IOI2CRequest {
-    IOI2CRequest {
-        reply_transaction_type: SIMPLE_TRANSACTION,
-        reply_address: EDID_READ_ADDRESS,
-        min_reply_delay: EDID_REPLY_DELAY,
-        reply_bytes: edid.len() as u32,
-        reply_buffer: edid.as_mut_ptr(),
-        ..simple_write(EDID_WRITE_ADDRESS, offset)
     }
 }
 
@@ -199,17 +236,49 @@ fn simple_write(address: u32, bytes: &[u8]) -> IOI2CRequest {
     }
 }
 
-/// Opens the buses that lead to a monitor in the table.
-fn find_monitors() -> Vec<(Bus, &'static Model)> {
-    Buses::find()
-        .into_iter()
-        .flatten()
-        .filter_map(|service| {
-            let bus = Bus::open(&service)?;
-            let model = identify(MODELS, &bus.read_edid()?)?;
+/// The EDID of the monitor on a bus, as macOS read it when the monitor was connected. `None` if no
+/// monitor is connected. Reads only the IORegistry.
+fn registered_edid(bus: &IoObject) -> Option<Vec<u8>> {
+    let mut parent = 0;
+    // SAFETY: `bus` is a valid object, the plane is a valid C string and `parent` is writable.
+    let status =
+        unsafe { IORegistryEntryGetParentEntry(bus.0, SERVICE_PLANE.as_ptr(), &mut parent) };
+    if status != SUCCESS {
+        return None;
+    }
+    let framebuffer = IoObject::new(parent)?;
+    // SAFETY: the string is a valid C string. The caller owns the returned object.
+    let key = CfObject::new(unsafe {
+        CFStringCreateWithCString(null(), c"IODisplayEDID".as_ptr(), UTF8)
+    })?;
+    // SAFETY: all objects are valid during the call. The caller owns the returned object.
+    let edid = CfObject::new(unsafe {
+        IORegistryEntrySearchCFProperty(
+            framebuffer.0,
+            SERVICE_PLANE.as_ptr(),
+            key.0,
+            null(),
+            ITERATE_RECURSIVELY,
+        )
+    })?;
+    edid.bytes()
+}
+
+/// The buses that lead to a monitor in the table.
+fn monitors_among<B>(
+    buses: impl Iterator<Item = B>,
+    edid: impl Fn(&B) -> Option<Vec<u8>>,
+) -> Vec<(B, &'static Model)> {
+    buses
+        .filter_map(|bus| {
+            let model = identify(MODELS, &edid(&bus)?)?;
             Some((bus, model))
         })
         .collect()
+}
+
+fn find_monitors() -> Vec<(IoObject, &'static Model)> {
+    monitors_among(Buses::find().into_iter().flatten(), registered_edid)
 }
 
 /// The command for the target, or `None` if its model is not switched over DDC.
@@ -234,7 +303,8 @@ impl MonitorLink for MacFramebufferLink {
 
     fn switch(&self, target: Target) -> Result<(), SwitchError> {
         let packet = packet_for(target).ok_or(SwitchError::Unsupported)?;
-        let (bus, _) = only_one(find_monitors(), |(_, model)| model.id == target.model.id)?;
+        let (service, _) = only_one(find_monitors(), |(_, model)| model.id == target.model.id)?;
+        let bus = Bus::open(&service).ok_or(SwitchError::SendFailed)?;
         if bus.write(&packet) {
             Ok(())
         } else {
@@ -265,21 +335,33 @@ mod tests {
     }
 
     #[test]
-    fn edid_request_reads_one_block() {
-        let offset = [0x00];
-        let mut edid = [0u8; 128];
-        let reply = edid.as_mut_ptr();
-        let request = edid_request(&offset, &mut edid);
-        assert_eq!({ request.send_transaction_type }, 1);
-        assert_eq!({ request.send_address }, 0xA0);
-        assert_eq!({ request.send_bytes }, 1);
-        assert_eq!({ request.send_buffer }, offset.as_ptr());
-        assert_eq!({ request.reply_transaction_type }, 1);
-        assert_eq!({ request.reply_address }, 0xA1);
-        assert_eq!({ request.reply_bytes }, 128);
-        assert_eq!({ request.reply_buffer }, reply);
-        assert_eq!({ request.min_reply_delay }, 10_000_000);
-        assert!({ request.completion }.is_none());
+    fn missing_objects_are_not_released() {
+        // Core Foundation ends the program when it is asked to release nothing.
+        assert!(CfObject::new(null()).is_none());
+        assert!(IoObject::new(0).is_none());
+    }
+
+    #[test]
+    fn only_buses_of_monitors_in_the_table_are_kept() {
+        let edid = |product: u16| {
+            let mut edid = vec![0u8; 128];
+            edid[..8].copy_from_slice(&[0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00]);
+            edid[8..10].copy_from_slice(&[0x1E, 0x6D]);
+            edid[10..12].copy_from_slice(&product.to_le_bytes());
+            let sum = edid.iter().fold(0u8, |sum, byte| sum.wrapping_add(*byte));
+            edid[127] = sum.wrapping_neg();
+            edid
+        };
+        // Nothing connected, a monitor that is not in the table, the LG, and a broken answer.
+        let buses = [
+            None,
+            Some(edid(0x1234)),
+            Some(edid(0x9E9F)),
+            Some(vec![0; 3]),
+        ];
+        let found = monitors_among(0..buses.len(), |bus| buses[*bus].clone());
+        let found: Vec<_> = found.iter().map(|(bus, model)| (*bus, model.id)).collect();
+        assert_eq!(found, [(2, "45gx950a")]);
     }
 
     #[test]
