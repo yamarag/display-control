@@ -1,6 +1,6 @@
 # AIエージェント向けの案内
 
-画面の技術、Tauri、データの置き場所（Supabase など）、中継役（Cloudflare Workers など）は、このアプリの最初の設計で選んで足す。足したら、このファイル（この段落、テストの表、技術ごとの節）を直す。手順は `README.md` の「雛形から作った後にやること」。
+外部モニターの入力を PC から切り替える、メニューバーの常駐アプリ。画面は React・TypeScript・Vite・Tailwind、モニターとのやりとりは Tauri 2 の Rust（`src-tauri/`）。データの置き場所（Supabase など）と中継役は使わない。
 
 公開リポジトリなので、接続情報や秘密情報は入れない。持ち主のパスワードを代わりに入力しない。
 
@@ -18,21 +18,29 @@
 - テストは必ず `bun run test` で走らせる（1回だけなら `bun run test --run`）。`bun test` はBun内蔵の別のテストランナーが動くので使わない
 - CIは `.github/workflows/ci.yml` から shared-workflows の共通ワークフローを正確なバージョン（`@v1.0.1` など）で呼ぶ。`package.json` の `lint`・`typecheck`・`test`・`build` はCIが使うので、名前を変えたり消したりしない。Supabase や中継役を足したら、そのジョブが使うスクリプト（`test:integration`、中継役のフォルダの `typecheck`・`test`）も同じ扱い（呼ぶ側の約束は shared-workflows の README）
 
-| 種類                                             | コマンド             |
-| ------------------------------------------------ | -------------------- |
-| 単体（フック・スクリプト。画面を足したら画面も） | `bun run test --run` |
+| 種類                             | コマンド                                                       |
+| -------------------------------- | -------------------------------------------------------------- |
+| 単体（フック・スクリプト・画面） | `bun run test --run`                                           |
+| Rust（`src-tauri/`）             | `mise exec -- cargo test --manifest-path src-tauri/Cargo.toml` |
 
 技術を足したら、その種類のテスト（結合、データベース、中継役、Rust など）の行を足す。書き方は game-collection の `CLAUDE.md` が見本。
 
-ほかに `bun run lint`、`bun run typecheck`、`bun run format` がある。
+ほかに `bun run lint`、`bun run typecheck`、`bun run format`、Rust の `cargo fmt --check` と `cargo clippy --all-targets -- -D warnings`（どれも `--manifest-path src-tauri/Cargo.toml` を付ける）がある。
 
 ## worktree
 
 新しいworktreeを作ったら、最初に `scripts/setup-worktree.sh` を実行する。メインのworktreeから `.env.local` を（なければ）コピーし、`mise trust`、`mise install`、`mise exec -- bun install` を行う。
 
-## 技術を足したとき
+## Tauri と実機の試験
 
-Supabase や中継役を足したら、game-collection の `CLAUDE.md` の「Supabase」「中継役（`relay/`）」の節を見本に、このファイルに節を足す（手元の Supabase を worktree で共有するか、設定ファイルの場所、中継役の秘密情報の置き場所 など）。
+- 開発用の起動は `bun run tauri dev`。この間は、ショートカットが本当に登録される。押せば、つながっているモニターに命令が届く
+- **モニターに命令を送る操作は、持ち主が画面の前にいて、よいと言ったときだけ行う。** 画面が暗くなったり、別の PC に切り替わったりするため。対象は、動いているアプリの入力のボタンとショートカット、`#[ignore = "real monitor"]` の試験（`cargo test ... -- --ignored`）
+- 機種の表（`src-tauri/src/monitor/models.rs`）には、実機で確かめた命令と値だけを入れる。確かめていない機種は、イシューにして待つ
+- モニターを探すときに、I2C や GPU に問い合わせない。Mac では IORegistry の EDID を読む。抜き差しの直後に I2C を使うと、Mac が固まるおそれがあるため（設計書の「作り」）
+- 本物の EDID をテストやログに入れない（製造番号が入っていて、このリポジトリは公開されているため）。テストには、作り物の EDID を使う
+- ショートカットの登録は、アプリの主スレッドで行われ、終わるまで呼んだ側を待たせる。主スレッドがショートカット・設定・モニターを待つと固まるので、ショートカットと設定は `worker.rs` のスレッドだけが扱い、主スレッドは仕事を列に入れるだけにする
+- 配る形のアプリ（`bun run tauri build` で作ったもの）は、起動するとログイン時の自動起動を登録する。確かめるだけなら `bun run tauri dev` を使う
+- 画面の見た目は、`Backend` を作り物に差し替えて、ブラウザで確かめられる（`src/test/fakeBackend.ts` が形の見本）
 
 ## 秘密情報
 

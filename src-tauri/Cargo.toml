@@ -1,0 +1,32 @@
+[package]
+name = "display-control"
+version = "0.1.0"
+description = "Switch monitor inputs from the menu bar or the system tray"
+authors = []
+license = ""
+repository = ""
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "display_control_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.0", features = ["macos-private-api", "tray-icon"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-autostart = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+
+# The USB link for EIZO monitors. Linux builds (CI) leave it out.
+# `macos-shared-device` opens devices without seizing them, so EIZO's own software keeps working.
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["macos-shared-device", "windows-native"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
