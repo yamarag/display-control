@@ -26,8 +26,12 @@ export function monitor(id: string, name: string, inputs: string[]): MonitorInfo
 /** 好きなときに答えられる約束 */
 export function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => (resolve = done));
-  return { promise, resolve };
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
 }
 
 function channel<T>() {
@@ -42,7 +46,7 @@ function channel<T>() {
   };
 }
 
-/** モニターにつながらない `Backend`。イベントは `send…` で起こす */
+/** モニターにつながらない `Backend`。変えたショートカットは覚える。イベントは `send…` で起こす */
 export function fakeBackend(monitors: MonitorInfo[] = [], shortcuts: ShortcutState[] = []) {
   const windowOpened = channel<void>();
   const switchResult = channel<SwitchResult>();
@@ -51,7 +55,12 @@ export function fakeBackend(monitors: MonitorInfo[] = [], shortcuts: ShortcutSta
     connectedMonitors: vi.fn<Backend["connectedMonitors"]>(async () => monitors),
     switchInput: vi.fn<Backend["switchInput"]>(async () => {}),
     getShortcuts: vi.fn<Backend["getShortcuts"]>(async () => shortcuts),
-    setShortcut: vi.fn<Backend["setShortcut"]>(async () => shortcuts),
+    setShortcut: vi.fn<Backend["setShortcut"]>(async (target, accelerator) => {
+      shortcuts = shortcuts.map((state) =>
+        state.target === target ? { target, accelerator, error: null } : state,
+      );
+      return shortcuts;
+    }),
     setShortcutsPaused: vi.fn<Backend["setShortcutsPaused"]>(async () => {}),
     openSettings: vi.fn<Backend["openSettings"]>(async () => {}),
     hidePanel: vi.fn<Backend["hidePanel"]>(async () => {}),

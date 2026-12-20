@@ -10,6 +10,7 @@
   --font-sans: var(--font);
 
   --color-panel: var(--panel);
+  --color-window: var(--window);
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-symbol: var(--symbol);
@@ -46,6 +47,7 @@
   --row-radius: 8px;
 
   --panel: rgb(248 249 251 / 0.88);
+  --window: #f8f9fb;
   --text: #1f2430;
   --muted: #5a6070;
   --symbol: #2f5bea;
@@ -64,6 +66,7 @@
 @media (prefers-color-scheme: dark) {
   [data-platform="mac"] {
     --panel: rgb(30 34 44 / 0.88);
+    --window: #1e222c;
     --text: #e9ecf3;
     --muted: #b0b7c6;
     --symbol: #8fa8ff;

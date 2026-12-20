@@ -1,4 +1,5 @@
-import type { SwitchError } from "./backend";
+import type { ShortcutError, SwitchError } from "./backend";
+import type { Platform } from "./platform";
 
 export const switchErrorMessages: Record<SwitchError, string> = {
   monitorNotFound: "対応しているモニターが見つかりません。つないでいるか確かめてください",
@@ -14,4 +15,28 @@ export function toSwitchError(error: unknown): SwitchError {
   return typeof error === "string" && Object.hasOwn(switchErrorMessages, error)
     ? (error as SwitchError)
     : "sendFailed";
+}
+
+const shortcutErrorMessages: Record<Exclude<ShortcutError, "needsModifier">, string> = {
+  duplicate: "このモニターのほかの入力で使っています",
+  inUse: "ほかのアプリが使っているため、登録できません",
+  invalid: "この組み合わせは使えません",
+  saveFailed: "設定を保存できませんでした",
+};
+
+const needsModifierMessages: Record<Platform, string> = {
+  mac: "Control・Option・Command のどれかと組み合わせてください",
+  windows: "Ctrl・Alt・Win のどれかと組み合わせてください",
+};
+
+export function shortcutErrorMessage(error: ShortcutError, platform: Platform): string {
+  return error === "needsModifier" ? needsModifierMessages[platform] : shortcutErrorMessages[error];
+}
+
+/** ショートカットを変えたときの失敗。知らない失敗も、残っていないことに変わりはない */
+export function toShortcutError(error: unknown): ShortcutError {
+  return error === "needsModifier" ||
+    (typeof error === "string" && Object.hasOwn(shortcutErrorMessages, error))
+    ? (error as ShortcutError)
+    : "saveFailed";
 }

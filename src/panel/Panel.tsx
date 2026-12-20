@@ -1,7 +1,9 @@
 import { useEffect, useId, useState } from "react";
 import { ConnectorIcon } from "@/components/ConnectorIcon";
+import { MonitorNotice } from "@/components/MonitorNotice";
+import { rowStyle } from "@/components/rowStyle";
 import type { Backend, MonitorInfo, MonitorInput, SwitchResult } from "@/lib/backend";
-import { switchErrorMessages, toSwitchError } from "@/lib/messages";
+import { toSwitchError } from "@/lib/messages";
 import type { Platform } from "@/lib/platform";
 import { formatShortcut } from "@/lib/shortcut";
 import { useConnectedMonitors } from "@/lib/useConnectedMonitors";
@@ -11,12 +13,9 @@ import { cn } from "@/lib/utils";
 /** 光っている時間。styles.css の `--animate-lit` と同じ長さにする */
 const LIT_MS = 900;
 
-const rowStyle =
-  "group flex w-full items-center rounded-row px-3 text-left filled:bg-accent filled:text-on-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus filled:focus-visible:-outline-offset-4 filled:focus-visible:outline-on-accent";
-
 export function Panel({ backend, platform }: { backend: Backend; platform: Platform }) {
   const { found, search } = useConnectedMonitors(backend);
-  const shortcuts = useShortcuts(backend);
+  const { shortcuts } = useShortcuts(backend);
   const { result, setResult } = useSwitchResult(backend);
 
   useEffect(() => {
@@ -61,34 +60,15 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
         </div>
       )}
       {/* 文言が出ても配置がずれないように、並びの下には2行分の場所をいつも取っておく */}
-      <p
-        role="status"
-        className={cn(
-          "shrink-0 px-5 text-balance",
-          monitors.length > 0 ? "min-h-9 text-xs/4" : "pt-4 text-[13px]/5 break-keep",
-        )}
-      >
-        {problem && switchErrorMessages[problem]}
-      </p>
-      {found?.problem && (
-        <div className="px-2 pt-2">
-          <button
-            type="button"
-            className={cn(rowStyle, "py-2 text-[13px]/5 font-semibold text-symbol")}
-            onClick={() => {
-              setResult(null);
-              search();
-            }}
-          >
-            もう一度探す
-          </button>
-          {found.problem === "monitorNotFound" && (
-            <p className="px-3 pt-1 pb-2 text-xs/4 break-keep text-muted">
-              EV2785 は、モニターの USB-C の口につないだ PC からだけ切り替えられます
-            </p>
-          )}
-        </div>
-      )}
+      <MonitorNotice
+        error={problem}
+        missing={found?.problem}
+        className="min-h-9"
+        onSearch={() => {
+          setResult(null);
+          search();
+        }}
+      />
       <div className="mx-2 shrink-0 border-t border-line py-1.5">
         <button
           type="button"

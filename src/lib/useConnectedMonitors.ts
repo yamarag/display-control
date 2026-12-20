@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Backend, MonitorInfo, SwitchError } from "./backend";
 
+/** 1台も出せない理由 */
+export type MissingReason = Extract<SwitchError, "monitorNotFound" | "unsupported">;
+
 interface Found {
   monitors: MonitorInfo[];
-  /** 1台も出せない理由 */
-  problem: Extract<SwitchError, "monitorNotFound" | "unsupported"> | null;
+  problem: MissingReason | null;
 }
 
 /**
