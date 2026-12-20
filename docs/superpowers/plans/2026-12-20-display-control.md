@@ -240,7 +240,7 @@ impl Switcher {
 時間の基準は、最後に**送れた**時刻。無視した押下では延ばさない。送っている間は `Mutex` を持ったままにし、同時に押されても1つずつ送る
 
 - [ ] **Step 2:** テストが落ちるのを確かめ、`Switcher` を作って通す
-- [ ] **Step 3:** `MacFramebufferLink` を作る。押されるたびに次を行い、つなぎを使い回さない
+- [ ] **Step 3:** `MacFramebufferLink` を作る。押されるたびに次を行い、つなぎを使い回さない。**1 と 2 は 2026-12-20 にやめた。** 抜いた直後に全部の口へ問い合わせ、Mac が固まったと見られるため。今は IORegistry にある EDID の写しで探し、I2C の口は 3 で送るときに1つだけ開く（設計書の「作り」）
   1. `IOFramebufferI2CInterface` のサービスを順に開く（`IOI2CInterfaceOpen`）
   2. EDID を読む：`sendAddress` `0xA0` に `[0x00]`、`replyAddress` `0xA1` から128バイト、`minReplyDelay` 10,000,000、送受とも `kIOI2CSimpleTransactionType`（= 1）。`IOI2CSendRequest` の戻り値と `result` が両方0で、`identify` で機種が分かったものだけを使う
   3. 押された機種がちょうど1台のときだけ、`switch_packet` を `sendAddress` `0x6E` に1回送る。`replyTransactionType` は0。`connected()` は 2 までを行う

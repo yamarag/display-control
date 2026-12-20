@@ -2,7 +2,7 @@
 //!
 //! A bus is used for nothing but sending a command to a monitor in the table. Monitors are found by
 //! the EDID macOS keeps in the IORegistry, which does not touch the graphics hardware: asking every
-//! bus right after a cable was pulled once froze a Mac that was changing over to its other GPU.
+//! bus right after a cable was pulled probably froze a Mac that was changing over to its other GPU.
 
 use std::ffi::{CStr, c_char, c_void};
 use std::ptr::{null, null_mut};
@@ -332,6 +332,12 @@ mod tests {
         assert_eq!(offset_of!(IOI2CRequest, completion), 60);
         assert_eq!(offset_of!(IOI2CRequest, send_buffer), 68);
         assert_eq!(offset_of!(IOI2CRequest, reply_buffer), 76);
+    }
+
+    /// Reads only the IORegistry, so it is safe on any Mac, with or without a monitor.
+    #[test]
+    fn looking_for_monitors_works_on_this_mac() {
+        assert!(MacFramebufferLink.connected().is_ok());
     }
 
     #[test]
