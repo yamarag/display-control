@@ -2,20 +2,22 @@
 
 PC から DDC/CI で外部モニターを操作するアプリ。最初の版は、モニターの入力（HDMI・DisplayPort など）の切り替えが中心。Intel の Mac・Apple シリコンの Mac・Windows 11 で使う。
 
-いまは設計の段階で、アプリの実装はまだない。
+いまは土台（Tauri と React）ができたところで、画面と機能はこれから足す。
 
 - 設計書：`docs/superpowers/specs/`（最初の設計で書く）
 - 実装計画：`docs/superpowers/plans/`
 
-| 場所                       | 中身                                                                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `CLAUDE.md`、`AGENTS.md`   | AIエージェントへの指示と、Codex（自動レビュー）が読むレビューの観点                                                                |
-| `DESIGN.md`                | デザインの決め方と、このアプリの決まり。画面を作るときに読む                                                                       |
-| `.claude/`                 | Claude Code の設定とフック（秘密情報のファイルとロックファイルの編集、`bun test` を止める。編集後に Prettier で整える）            |
-| `.githooks/`、`scripts/`   | コミットの前に gitleaks で秘密情報を調べる git のフック（`bun install` で登録）、worktree の準備（`setup-worktree.sh`）            |
-| `tests/scripts/`           | フックとスクリプトのテスト                                                                                                         |
-| `.github/workflows/ci.yml` | [shared-workflows](https://github.com/yamarag/shared-workflows) の `web`・`secrets` を呼ぶ。ほかのジョブは技術を足したら有効にする |
-| `.github/dependabot.yml`   | GitHub Actions（shared-workflows のバージョンを含む）を月1回更新する                                                               |
+| 場所                       | 中身                                                                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE.md`、`AGENTS.md`   | AIエージェントへの指示と、Codex（自動レビュー）が読むレビューの観点                                                                                 |
+| `DESIGN.md`                | デザインの決め方と、このアプリの決まり。画面を作るときに読む                                                                                        |
+| `.claude/`                 | Claude Code の設定とフック（秘密情報のファイルとロックファイルの編集、`bun test` を止める。編集後に Prettier で整える）                             |
+| `.githooks/`、`scripts/`   | コミットの前に gitleaks で秘密情報を調べる git のフック（`bun install` で登録）、worktree の準備（`setup-worktree.sh`）                             |
+| `src/`                     | 画面（React・TypeScript・Vite・Tailwind）。窓は `panel` と `settings` の2つで、`App` が窓の名前に合う画面を出す。画面のテストは隣の `*.test.tsx`    |
+| `src-tauri/`               | Tauri 2 の Rust 側（クレート `display-control`、ライブラリ `display_control_lib`）。窓・アイコン・権限の設定は `tauri.conf.json` と `capabilities/` |
+| `tests/scripts/`           | フックとスクリプトのテスト                                                                                                                          |
+| `.github/workflows/ci.yml` | [shared-workflows](https://github.com/yamarag/shared-workflows) の `web`・`secrets`・`rust` を呼ぶ。ほかのジョブは技術を足したら有効にする          |
+| `.github/dependabot.yml`   | GitHub Actions（shared-workflows のバージョンを含む）を月1回更新する                                                                                |
 
 技術を足したら、この表に足す。
 
@@ -40,7 +42,12 @@ bun run lint
 bun run typecheck
 bun run test --run
 bun run build
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
+
+Cargo は `mise exec -- cargo ...` で動かす（Rust の版は `mise.toml`）。開発用の起動は `bun run tauri dev`。
 
 ## 雛形から作った後にやること
 

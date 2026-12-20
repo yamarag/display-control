@@ -1,0 +1,19 @@
+[package]
+name = "display-control"
+version = "0.1.0"
+description = "Switch monitor inputs from the menu bar or the system tray"
+authors = []
+license = ""
+repository = ""
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "display_control_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.0", features = ["macos-private-api", "tray-icon"] }
