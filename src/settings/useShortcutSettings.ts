@@ -40,7 +40,7 @@ export function useShortcutSettings(backend: Backend) {
 
   const change = async (target: string, accelerator: string | null) => {
     try {
-      receive(await backend.setShortcut(target, accelerator));
+      receive(await backend.setShortcut(target, accelerator), accelerator);
       setFailure(target, undefined);
     } catch (error) {
       setFailure(target, toShortcutError(error));
@@ -74,7 +74,7 @@ export function useShortcutSettings(backend: Backend) {
       setRecording(null);
       // 押したままで戻すと、キーの繰り返しで、記録したばかりのショートカットが効くおそれがある
       await keys.released;
-      keys.stop();
+      keys.finish();
       try {
         await backend.setShortcutsPaused(false);
       } finally {

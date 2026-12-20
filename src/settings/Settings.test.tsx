@@ -30,10 +30,13 @@ async function renderSettings({
   monitors = [lg],
   shortcuts = defaults(lg, eizo),
   platform = "mac" as Platform,
+  strict = false,
 } = {}) {
   const fake = fakeBackend(monitors, shortcuts);
   const { backend } = fake;
-  const view = render(<Settings backend={backend} platform={platform} />);
+  const view = render(<Settings backend={backend} platform={platform} />, {
+    reactStrictMode: strict,
+  });
   await act(async () => {});
   backend.getShortcuts.mockClear();
   /** 止める・戻す・変えるを、頼んだ順に */
@@ -214,6 +217,52 @@ describe("記録", () => {
     expect(requests().at(-1)).toBe("resume");
   });
 
+  it.each<[string, string, KeyboardEventInit]>([
+    ["Enter", "ControlLeft", { ctrlKey: true }],
+    ["Enter", "MetaLeft", { metaKey: true }],
+    ["Space", "ControlLeft", { ctrlKey: true }],
+    ["ArrowDown", "AltLeft", { altKey: true }],
+    ["Tab", "ControlLeft", { ctrlKey: true }],
+  ])(
+    "記録した %s を押したまま %s を離しても、繰り返しは何も動かさない",
+    async (code, modifier, init) => {
+      const { requests } = await renderSettings();
+      const passes = async (repeat: boolean) => {
+        let passed!: boolean;
+        await act(async () => void (passed = fireEvent.keyDown(field("USB-C"), { code, repeat })));
+        return passed;
+      };
+      await click(field("USB-C"));
+      await keyDown(code, init);
+      await keyUp(modifier);
+      expect(requests().at(-1)).toBe("resume");
+      expect(await passes(true)).toBe(false);
+      expect(await passes(true)).toBe(false);
+
+      // 離したことが届かなくても、次に押したときからは元どおり
+      expect(await passes(false)).toBe(true);
+      expect(await passes(true)).toBe(true);
+    },
+  );
+
+  it("記録したキーを離した後は、同じキーを押し続けても止めない", async () => {
+    await renderSettings();
+    await click(field("USB-C"));
+    await keyDown("ArrowDown", { ctrlKey: true });
+    await keyUp("ControlLeft");
+    await keyUp("ArrowDown");
+    expect(fireEvent.keyDown(field("USB-C"), { code: "ArrowDown", repeat: true })).toBe(true);
+  });
+
+  it("StrictMode でも、1回の記録で止めるのも戻すのも1回", async () => {
+    const { requests } = await renderSettings({ strict: true });
+    await click(field("USB-C"));
+    expect(recordingFields()).toEqual([field("USB-C")]);
+    await press("Digit9", ctrlAlt);
+    expect(field("USB-C")).toHaveTextContent("⌃⌥9");
+    expect(requests()).toEqual(["pause", "lg/USB-C=Control+Alt+Digit9", "resume"]);
+  });
+
   it("キーを離す前に窓が後ろに回っても戻す", async () => {
     const { requests } = await renderSettings();
     await click(field("USB-C"));
@@ -376,6 +425,29 @@ describe("順番の入れ替わり", () => {
     expect(requests().at(-1)).toBe("resume");
   });
 
+  it("保存が終わる前にキーを離しても、前の組み合わせは出さない", async () => {
+    const { backend, requests } = await renderSettings();
+    const answer = deferred<ShortcutState[]>();
+    backend.setShortcut.mockReturnValueOnce(answer.promise);
+    await click(field("USB-C"));
+    await press("Digit9", ctrlAlt);
+    await keyUp("ControlLeft");
+    expect(recordingFields()).toEqual([field("USB-C")]);
+    expect(requests()).toEqual(["pause", "lg/USB-C=Control+Alt+Digit9"]);
+    await act(async () => answer.resolve(defaults(lg)));
+    expect(recordingFields()).toEqual([]);
+    expect(requests().at(-1)).toBe("resume");
+  });
+
+  it("保存が終わる前に修飾キーを離しても、記録した Tab の繰り返しで欄を移らない", async () => {
+    const { backend } = await renderSettings();
+    backend.setShortcut.mockReturnValueOnce(new Promise(() => {}));
+    await click(field("USB-C"));
+    await keyDown("Tab", { ctrlKey: true });
+    await keyUp("ControlLeft");
+    expect(fireEvent.keyDown(field("USB-C"), { code: "Tab", repeat: true })).toBe(false);
+  });
+
   it("戻すのに失敗しても、次の欄を記録できる", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { backend } = await renderSettings();
@@ -385,6 +457,25 @@ describe("順番の入れ替わり", () => {
     expect(recordingFields()).toEqual([field("DisplayPort")]);
     expect(error).toHaveBeenCalledWith("失敗");
     error.mockRestore();
+  });
+});
+
+describe("戻した後の状態", () => {
+  it("読めなくても、次の欄を記録できる", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { backend, requests } = await renderSettings();
+    backend.getShortcuts.mockRejectedValueOnce("失敗");
+    await click(field("USB-C"));
+    await press("Digit9", ctrlAlt);
+    expect(error).toHaveBeenCalledWith("失敗");
+    error.mockRestore();
+
+    await click(field("DisplayPort"));
+    expect(recordingFields()).toEqual([field("DisplayPort")]);
+    await press("Digit8", ctrlAlt);
+    expect(field("USB-C")).toHaveTextContent("⌃⌥9");
+    expect(field("DisplayPort")).toHaveTextContent("⌃⌥8");
+    expect(requests().slice(3)).toEqual(["pause", "lg/DisplayPort=Control+Alt+Digit8", "resume"]);
   });
 });
 
@@ -486,6 +577,57 @@ describe("止めている間の状態", () => {
     await keyUp("Digit9");
     expect(row("HDMI 1")).not.toHaveTextContent(IN_USE);
     expect(row("HDMI 2")).toHaveTextContent(IN_USE);
+  });
+
+  const bothInUse = ["lg/USB-C", "eizo/USB-C", "lg/HDMI 1"].reduce(
+    (states, target) => withState(states, { target, error: "inUse" }),
+    defaults(lg, eizo),
+  );
+
+  it.each(["前", "後"])(
+    "同じ組み合わせを登録できたら、変更が答えの%sに届いても、それを使う欄の inUse を消す",
+    async (order) => {
+      const { backend, sendShortcutsChanged } = await renderSettings({
+        monitors: [lg, eizo],
+        shortcuts: bothInUse,
+      });
+      const answer = deferred<ShortcutState[]>();
+      backend.setShortcut.mockReturnValueOnce(answer.promise);
+      const changed = () => act(async () => sendShortcutsChanged(defaults(lg, eizo)));
+      await click(field("USB-C"));
+      await keyDown("Digit1", ctrlAlt);
+      if (order === "前") await changed();
+      expect(row("USB-C")).not.toHaveTextContent(IN_USE);
+      await act(async () => answer.resolve(defaults(lg, eizo)));
+      if (order === "後") await changed();
+
+      // キーはまだ離していない
+      expect(recordingFields()).toEqual([]);
+      expect(row("USB-C")).not.toHaveTextContent(IN_USE);
+      expect(row("USB-C", eizo.name)).not.toHaveTextContent(IN_USE);
+      expect(row("HDMI 1")).toHaveTextContent(IN_USE);
+    },
+  );
+
+  it("変えられなければ、前の inUse を残す", async () => {
+    const { backend, sendShortcutsChanged } = await renderSettings({
+      monitors: [lg, eizo],
+      shortcuts: bothInUse,
+    });
+    await click(field("DisplayPort"));
+    backend.setShortcut.mockRejectedValueOnce("duplicate");
+    await keyDown("Digit1", ctrlAlt);
+    expect(row("USB-C")).toHaveTextContent(IN_USE);
+    expect(row("USB-C", eizo.name)).toHaveTextContent(IN_USE);
+
+    // 保存できなかったときは、元に戻した状態も届く
+    await click(field("USB-C"));
+    const answer = deferred<ShortcutState[]>();
+    backend.setShortcut.mockReturnValueOnce(answer.promise);
+    await keyDown("Digit1", ctrlAlt);
+    act(() => sendShortcutsChanged(defaults(lg, eizo)));
+    await act(async () => answer.reject("saveFailed"));
+    expect(row("USB-C", eizo.name)).toHaveTextContent(IN_USE);
   });
 
   it("組み合わせを変えた欄には、前の inUse を残さない", async () => {
