@@ -195,7 +195,7 @@ fn icon_clicked(app: &AppHandle, button: MouseButtonState, icon: Rect) {
     let opens = state.memory().click(button, visible, Instant::now());
     match opens {
         Some(true) => show_at(app, Some(icon)),
-        Some(false) => hide(app),
+        Some(false) => close(app),
         None => {}
     }
 }
@@ -238,6 +238,29 @@ fn position_at(panel: &WebviewWindow, icon: Rect) -> Option<Position> {
     })
 }
 
+/// For when the user closes the panel without choosing another app.
+pub fn close(app: &AppHandle) {
+    hide(app);
+    give_back_focus(app);
+}
+
+/// Lets the user go on typing in the app they used before. On the Mac an app stays in front after
+/// its last window is hidden, so the app itself has to be hidden too. Elsewhere the system does it.
+pub fn give_back_focus(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        let mut windows = app.webview_windows().into_values();
+        if !windows.any(|window| window.is_visible().unwrap_or(false))
+            && let Err(error) = app.hide()
+        {
+            eprintln!("could not give back the focus: {error}");
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+/// Hides only the window: the focus is already somewhere else, or `close` gives it back.
 pub fn hide(app: &AppHandle) {
     if let Some(panel) = app.get_webview_window(PANEL)
         && panel.is_visible().unwrap_or(false)
@@ -256,6 +279,11 @@ pub fn show_settings(app: &AppHandle) {
 
 /// Shows the window in front and tells it to look for the connected monitors again.
 fn open_window(window: &WebviewWindow) {
+    // `give_back_focus` hid the app, and a window of a hidden app does not get the focus.
+    #[cfg(target_os = "macos")]
+    if let Err(error) = window.app_handle().show() {
+        eprintln!("could not show the app: {error}");
+    }
     let shown = window
         .show()
         .and_then(|()| window.set_focus())

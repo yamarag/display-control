@@ -78,7 +78,7 @@ fn open_settings(app: AppHandle) {
 
 #[tauri::command]
 fn hide_panel(app: AppHandle) {
-    panel::hide(&app);
+    panel::close(&app);
 }
 
 #[derive(Deserialize)]
@@ -151,6 +151,9 @@ fn on_window_event(window: &Window, event: &WindowEvent) {
                 let _ = window.hide();
             }
             app.state::<Jobs>().settings_focus_changed(focused);
+            if closing {
+                panel::give_back_focus(app);
+            }
         }
         _ => {}
     }
