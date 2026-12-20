@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** メニューバー（Windows はタスクトレイ）とショートカットから、つながっているモニターの入力を切り替える常駐アプリを作る。最初の機種は LG の 45GX950A-B と 45GX950B-B。
+**Goal:** メニューバー（Windows はタスクトレイ）とショートカットから、つながっているモニターの入力を切り替える常駐アプリを作る。最初の機種は LG の 45GX950A-B と 45GX950B-B、EIZO の EV2785。
 
 **Architecture:** Tauri 2 のアプリ。Rust 側が、命令を作る・モニターを探して送る・ショートカット・常駐を受け持つ。React 側は、パネルと設定の2つの窓を描くだけで、結果は Rust からのイベントで受け取る。機種の違いは Rust の中の表にまとめ、画面は表から来た入力を並べるだけにする。モニターに送る部分だけを OS ごとに分ける。
 
@@ -14,22 +14,23 @@
 
 2つの部に分け、部ごとにプルリクエストを1つ作る。部の途中では作らない。
 
-- **第1部（Task 1〜8）：** この Mac（Intel、USB-C）で使えるものを作る。設計書と今のコミットも同じプルリクエストに入れる（ブランチは `initial-design`）
-- **第2部（Task 9〜11）：** Windows に対応する。第1部が main に入った後、新しいブランチで行う。**始める条件：[shared-workflows#10](https://github.com/yamarag/shared-workflows/issues/10) が済み、新しい版が出ていること**
+- **第1部（Task 1〜9）：** この Mac（Intel、USB-C）で使えるものを作る。設計書と今のコミットも同じプルリクエストに入れる（ブランチは `initial-design`）
+- **第2部（Task 10〜12）：** Windows に対応する。第1部が main に入った後、新しいブランチで行う。**始める条件：[shared-workflows#10](https://github.com/yamarag/shared-workflows/issues/10) が済み、新しい版が出ていること**
 
 第1部の間、CI の Rust は Linux だけで動く。Mac 用のコードは、この Mac で「全部のチェック」を走らせて確かめる。
 
-**45GX950B-B の確認（[#4](https://github.com/yamarag/display-control/issues/4)）：** 実装と並行して、つなげるようになったときに使い捨ての試作で確かめる。機種の表に入れるのはその後で、遅くとも Task 8 の前に済ませる。待つ間もほかのタスクは進められる。
+**45GX950B-B（[#4](https://github.com/yamarag/display-control/issues/4)）と EV2785（[#5](https://github.com/yamarag/display-control/issues/5)）の確認：** 実装と並行して、つなげるようになったときに使い捨ての試作で確かめる。機種の表に入れるのはその後で、遅くとも Task 9 の前に済ませる。待つ間もほかのタスクは進められる。
 
 M4 の Mac mini への対応は [#3](https://github.com/yamarag/display-control/issues/3) で、この計画には含めない。
 
 ## Global Constraints
 
 - 画面の文言は日本語。コミットメッセージは英語
-- 送る命令は `<送り元> 84 03 <番号> 00 <値> <検査用の値>`。検査用の値は `0x6E` と前の6バイトの排他的論理和。I2C の書き込み先は `0x6E`
+- LG に送る命令は `<送り元> 84 03 <番号> 00 <値> <検査用の値>`。検査用の値は `0x6E` と前の6バイトの排他的論理和。I2C の書き込み先は `0x6E`
 - 45GX950A-B：送り元 `0x50`、番号 `0xF4`、USB-C = `0xD1`、DisplayPort = `0xD0`、HDMI 1 = `0x90`、HDMI 2 = `0x91`
+- EV2785：USB の `056D:4036` に、番号2のフィーチャーレポート `02 01 FF 48 00 00 00 <値の下の桁> <値の上の桁>` を0で埋めて40バイトで送る。USB-C = `0x0301`、DisplayPort = `0x0300`、HDMI 1 = `0x0400`、HDMI 2 = `0x0401`（どれも見込み。#5 で確かめてから表に入れる）。切り替えられるのは USB でつないだ PC だけ
 - 実機で確かめていない機種・番号・値を、表に入れない。試験でも送らない。例外は 45GX950A-B の HDMI 2（`0x91`）だけ（同じ機種での報告の値で、ほかの3つは報告どおりだったため）
-- モニターは、EDID の製造元（`GSM` は `1E 6D`）と型番の数字で見分ける。名前では見分けない。表にない数字のモニターには送らない。45GX950A-B の数字は `0x9E9F`（USB-C で確認）。DisplayPort と HDMI の数字は、#4 や #3 で確かめたものだけを足す
+- モニターは、EDID の製造元（`GSM` は `1E 6D`）と型番の数字で見分ける（EV2785 は USB の番号）。名前では見分けない。表にない数字のモニターには送らない。45GX950A-B の数字は `0x9E9F`（USB-C で確認）。DisplayPort と HDMI の数字は、#4 や #3 で確かめたものだけを足す
 - 自動で送り直さない。送れたことを「切り替えました」と書かない。今の入力は表示しない
 - ネットワークを使わない。書体も同梱する。秘密情報を扱わない
 - EDID の実物をテストの見本やログに入れない（製造番号が入っており、公開リポジトリのため）。見本は合成する
@@ -42,20 +43,21 @@ M4 の Mac mini への対応は [#3](https://github.com/yamarag/display-control/
 
 1. 使っている間にモニターを抜き差しした：アプリを開き直さなくても、次に押したときに見つけ直して送る（Task 3）
 2. ボタンの連打やキーの押しっぱなし：命令は1回だけで、画面が何度も暗くならない。送れなかった直後の押し直しは止めない（Task 3）
-3. 設定のファイルが壊れている、または知らない中身が入っている：アプリは起動し、最初の値で動く（Task 4）
-4. ほかのアプリが同じショートカットを使っている：アプリは起動し、ほかの端子のショートカットは効き、設定の画面で重なりが分かる（Task 4・7）
-5. 設定でキーを記録している最中に、今のショートカットを押した：切り替えは起きず、その組み合わせが記録される。記録の途中で窓を閉じても、ショートカットは元どおり効く（Task 5・7）
+3. 設定のファイルが壊れている、または知らない中身が入っている：アプリは起動し、最初の値で動く（Task 5）
+4. ほかのアプリが同じショートカットを使っている：アプリは起動し、ほかの端子のショートカットは効き、設定の画面で重なりが分かる（Task 5・8）
+5. 設定でキーを記録している最中に、今のショートカットを押した：切り替えは起きず、その組み合わせが記録される。記録の途中で窓を閉じても、ショートカットは元どおり効く（Task 6・8）
 
 ## ファイルの構成
 
 | ファイル | 役目 |
 | --- | --- |
-| `src-tauri/src/ddc/models.rs` | 機種の表と、「機種/入力」の指定 |
-| `src-tauri/src/ddc/mod.rs` | `DdcError`、`MonitorLink`、OS に合う送り方を選ぶ `platform_link()` |
-| `src-tauri/src/ddc/packet.rs` | 切り替えの命令のバイト列 |
-| `src-tauri/src/ddc/edid.rs` | EDID から機種を見分ける |
-| `src-tauri/src/ddc/mac_framebuffer.rs` | Intel の Mac の送り方 |
-| `src-tauri/src/ddc/nvapi.rs` | Windows（NVIDIA）の送り方（第2部） |
+| `src-tauri/src/monitor/models.rs` | 機種の表と、「機種/入力」の指定 |
+| `src-tauri/src/monitor/mod.rs` | `SwitchError`、`MonitorLink`、OS に合う送り方を選ぶ `platform_link()` |
+| `src-tauri/src/monitor/packet.rs` | 切り替えの命令のバイト列 |
+| `src-tauri/src/monitor/edid.rs` | EDID から機種を見分ける |
+| `src-tauri/src/monitor/mac_framebuffer.rs` | Intel の Mac の送り方 |
+| `src-tauri/src/monitor/eizo_usb.rs` | EIZO の USB の送り方（Mac と Windows で共通） |
+| `src-tauri/src/monitor/nvapi.rs` | Windows（NVIDIA）の送り方（第2部） |
 | `src-tauri/src/switcher.rs` | 1回だけ送ること、同時に押されたときの順番 |
 | `src-tauri/src/settings.rs` | 設定のファイルの読み書き |
 | `src-tauri/src/shortcuts.rs` | ショートカットの検査と登録 |
@@ -109,7 +111,7 @@ it("窓の名前に合う画面を出す", () => {
 
 **Files:**
 
-- Create: `src-tauri/src/ddc/mod.rs`、`src-tauri/src/ddc/models.rs`、`src-tauri/src/ddc/packet.rs`、`src-tauri/src/ddc/edid.rs`（テストは各ファイルの `mod tests`）
+- Create: `src-tauri/src/monitor/mod.rs`、`src-tauri/src/monitor/models.rs`、`src-tauri/src/monitor/packet.rs`、`src-tauri/src/monitor/edid.rs`（テストは各ファイルの `mod tests`）
 
 **Interfaces:**
 
@@ -117,12 +119,14 @@ it("窓の名前に合う画面を出す", () => {
 
 ```rust
 // models.rs
-pub struct Command { pub source: u8, pub code: u8 }
+pub enum Method {
+    Ddc { manufacturer: [u8; 2], product_codes: &'static [u16], source: u8, code: u8 },
+    EizoUsb { product_id: u16 },
+}
 pub enum Connector { UsbC, DisplayPort, Hdmi }       // "usbC" "displayPort" "hdmi"
 pub struct ModelInput { pub id: &'static str, pub name: &'static str, pub connector: Connector,
-                        pub value: u8, pub default_shortcut: Option<&'static str> }
-pub struct Model { pub id: &'static str, pub name: &'static str, pub manufacturer: [u8; 2],
-                   pub product_codes: &'static [u16], pub command: Command, pub inputs: &'static [ModelInput] }
+                        pub value: u16, pub default_shortcut: Option<&'static str> }
+pub struct Model { pub id: &'static str, pub name: &'static str, pub method: Method, pub inputs: &'static [ModelInput] }
 pub static MODELS: &[Model];
 #[derive(Clone, Copy)] pub struct Target { pub model: &'static Model, pub input: &'static ModelInput }
 impl Target { pub fn parse(models: &'static [Model], key: &str) -> Option<Target>; pub fn key(&self) -> String; }
@@ -131,25 +135,28 @@ impl Target { pub fn parse(models: &'static [Model], key: &str) -> Option<Target
 // mod.rs
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum DdcError { MonitorNotFound, SameModelTwice, SendFailed, Unsupported }
+pub enum SwitchError { MonitorNotFound, SameModelTwice, SendFailed, Unsupported }
 pub trait MonitorLink: Send + Sync {
-    fn connected(&self) -> Result<Vec<&'static Model>, DdcError>;   // 同じ機種が2台なら2つ入る
-    fn switch(&self, target: Target) -> Result<(), DdcError>;
+    fn connected(&self) -> Result<Vec<&'static Model>, SwitchError>;   // 同じ機種が2台なら2つ入る
+    fn switch(&self, target: Target) -> Result<(), SwitchError>;
 }
 
-pub fn switch_packet(command: &Command, value: u8) -> [u8; 7];                              // packet.rs
+pub fn switch_packet(source: u8, code: u8, value: u8) -> [u8; 7];                            // packet.rs
 pub fn identify(models: &'static [Model], edid: &[u8]) -> Option<&'static Model>;           // edid.rs
 ```
 
 - 45GX950A-B は `id` が `45gx950a`、入力の `id` は `usbC`・`displayPort`・`hdmi1`・`hdmi2`、最初のショートカットは `Control+Alt+Digit1`〜`Digit4`
 - 45GX950B-B は #4 が済んだら、`id` を `45gx950b`、最初のショートカットを `Digit5`〜`Digit8` にして足す
+- EV2785 は #5 が済んだら、`id` を `ev2785`、最初のショートカットをなしにして足す
 
 - [ ] **Step 1:** 落ちるテストを書く。機種の見分けのテストには、`MODELS` ではなく、テスト用の2機種の表（型番の数字 `0x9E9F`・`0x9E9E` と、`0x1234`）を使う
 
 ```rust
 #[test]
 fn builds_the_packets_that_worked_on_the_real_monitor() {
-    let packet = |key| { let t = Target::parse(MODELS, key).unwrap(); switch_packet(&t.model.command, t.input.value) };
+    let packet = |key| { let t = Target::parse(MODELS, key).unwrap(); 
+        let Method::Ddc { source, code, .. } = t.model.method else { panic!() };
+        switch_packet(source, code, u8::try_from(t.input.value).unwrap()) };
     assert_eq!(packet("45gx950a/usbC"), [0x50, 0x84, 0x03, 0xF4, 0x00, 0xD1, 0x9C]);
     assert_eq!(packet("45gx950a/displayPort"), [0x50, 0x84, 0x03, 0xF4, 0x00, 0xD0, 0x9D]);
     assert_eq!(packet("45gx950a/hdmi1"), [0x50, 0x84, 0x03, 0xF4, 0x00, 0x90, 0xDD]);
@@ -158,7 +165,7 @@ fn builds_the_packets_that_worked_on_the_real_monitor() {
 
 #[test]
 fn table_has_no_clashes() {
-    // MODELS の中で、機種の id、（製造元, 型番の数字）の組、key、最初のショートカットが重ならない
+    // MODELS の中で、機種の id、（製造元, 型番の数字）の組、USB の番号、key、最初のショートカットが重ならない。Ddc の機種の値はどれも 0xFF 以下
 }
 
 #[test]
@@ -179,15 +186,15 @@ fn rejects_broken_edid() {
 }
 ```
 
-- [ ] **Step 2:** `cargo test --manifest-path src-tauri/Cargo.toml ddc` が落ちるのを確かめ、実装して通す。EDID は、先頭128バイトの見出し（`00 FF FF FF FF FF FF 00`）・合計・製造元（8・9バイト目）・型番の数字を見る
+- [ ] **Step 2:** `cargo test --manifest-path src-tauri/Cargo.toml monitor` が落ちるのを確かめ、実装して通す。EDID は、先頭128バイトの見出し（`00 FF FF FF FF FF FF 00`）・合計・製造元（8・9バイト目）・型番の数字を見る
 - [ ] **Step 3:** 全部のチェックを通し、`feat: add the monitor model table and switch packets` でコミットする
 
 ### Task 3: この Mac からモニターに送る
 
 **Files:**
 
-- Create: `src-tauri/src/switcher.rs`、`src-tauri/src/ddc/mac_framebuffer.rs`
-- Modify: `src-tauri/src/ddc/mod.rs`
+- Create: `src-tauri/src/switcher.rs`、`src-tauri/src/monitor/mac_framebuffer.rs`
+- Modify: `src-tauri/src/monitor/mod.rs`
 
 **Interfaces:**
 
@@ -195,13 +202,13 @@ fn rejects_broken_edid() {
 - Produces:
 
 ```rust
-pub fn platform_link() -> Box<dyn MonitorLink>;      // ddc/mod.rs
+pub fn platform_link() -> Box<dyn MonitorLink>;      // monitor/mod.rs
 #[derive(Debug, PartialEq, Eq)] pub enum Outcome { Sent, Ignored }
 pub const REPEAT_WINDOW: Duration = Duration::from_millis(1500);
 impl Switcher {
     pub fn new(link: Box<dyn MonitorLink>) -> Self;
-    pub fn connected(&self) -> Result<Vec<&'static Model>, DdcError>;
-    pub fn switch(&self, target: Target, now: Instant) -> Result<Outcome, DdcError>;
+    pub fn connected(&self) -> Result<Vec<&'static Model>, SwitchError>;
+    pub fn switch(&self, target: Target, now: Instant) -> Result<Outcome, SwitchError>;
 }
 ```
 
@@ -255,7 +262,54 @@ fn request_layout_matches_the_macos_sdk() {
 - [ ] **Step 6:** 実機用に `#[ignore = "real monitor"] fn real_monitor_switches_to_usb_c()` を足す。全部のチェックを通し、`feat: switch the monitor from the Intel Mac` でコミットする
 - [ ] **Step 7:** 持ち主に、モニターに Windows を映してもらってから、`cargo test --manifest-path src-tauri/Cargo.toml real_monitor -- --ignored` を1回走らせる。Mac に切り替わることを見てもらう
 
-### Task 4: 設定の保存とショートカットの検査
+### Task 4: EIZO のモニターに USB で送る
+
+**Files:**
+
+- Create: `src-tauri/src/monitor/eizo_usb.rs`
+- Modify: `src-tauri/src/monitor/mod.rs`、`src-tauri/Cargo.toml`（Mac と Windows だけの依存に `hidapi` 2系）
+
+**Interfaces:**
+
+- Consumes: Task 2 の型、Task 3 の `platform_link()`
+- Produces:
+
+```rust
+pub fn set_input_report(value: u16) -> [u8; 40];                    // eizo_usb.rs
+pub fn accepted(ack: &[u8], sent: &[u8; 40]) -> bool;               // eizo_usb.rs
+pub struct EizoUsbLink;                                             // MonitorLink
+pub struct CombinedLink { pub ddc: Box<dyn MonitorLink>, pub usb: Box<dyn MonitorLink> }   // mod.rs。MonitorLink
+```
+
+- [ ] **Step 1:** 落ちるテストを書く
+
+```rust
+#[test] fn builds_the_input_report() {
+    let report = set_input_report(0x0301);
+    assert_eq!(report[..9], [0x02, 0x01, 0xFF, 0x48, 0x00, 0x00, 0x00, 0x01, 0x03]);
+    assert!(report[9..].iter().all(|b| *b == 0));
+}
+#[test] fn checks_the_acknowledgement() {
+    // 07 の後に、送ったものの 1〜6 バイト目が続けば true。先頭が違う、途中が違う、7バイト未満は false
+}
+#[test] fn combined_link_uses_the_link_for_the_model() {
+    // テスト用の Ddc の機種は ddc にだけ、EizoUsb の機種は usb にだけ送る
+}
+#[test] fn one_failing_link_does_not_hide_the_other() {
+    // connected()：ddc が Err(Unsupported)、usb が1台 → その1台。両方 Ok で空 → 空。
+    // 見つかったものがなく、どちらかが Err → その Err
+}
+```
+
+- [ ] **Step 2:** 落ちるのを確かめ、作って通す
+- [ ] **Step 3:** `EizoUsbLink` を作る。押されるたびに機器を探し直し、つなぎを使い回さない
+  1. 製造元 `0x056D` で、製品の番号が表にある機器を探す。同じ機器が何度も並ぶことがあるので、`path` でまとめて台数を数える
+  2. 押された機種がちょうど1台のときだけ開き、`set_input_report` を `send_feature_report` で1回送る。50ミリ秒待って番号7（8バイト）を読む
+  3. 見つからなければ `MonitorNotFound`、2台以上なら `SameModelTwice`。開けない・送れない・`accepted` が偽なら `SendFailed`。番号7が読めないだけなら、送れたとみなす（切り替えで USB が切れる機種があるため）
+- [ ] **Step 4:** `platform_link()` を、OS ごとの送り方と `EizoUsbLink` を合わせた `CombinedLink` にする。Linux の `usb` は `Unsupported` を返すだけにする
+- [ ] **Step 5:** 全部のチェックを通し、`feat: switch EIZO monitors over USB` でコミットする。実機の試験は #5 の後に、Task 3 と同じ形（`#[ignore]`）で行う
+
+### Task 5: 設定の保存とショートカットの検査
 
 **Files:**
 
@@ -320,7 +374,7 @@ impl<R: Registrar> ShortcutBook<R> {
 - [ ] **Step 4:** 落ちるのを確かめ、作って通す。組み合わせには Control・Alt・Super のどれかを必ず求める（文字の入力を邪魔しないため）。文字列の解釈と比べ方は、部品の `Shortcut` に任せる（`Ctrl+Alt+1` と `Control+Alt+Digit1` は同じと見なす）。`pause()` 中の `set()` は、登録できるかを一度登録して確かめ、すぐ外す
 - [ ] **Step 5:** 全部のチェックを通し、`feat: store and validate shortcuts` でコミットする
 
-### Task 5: 常駐、パネルの開け閉め、組み立て
+### Task 6: 常駐、パネルの開け閉め、組み立て
 
 **Files:**
 
@@ -331,9 +385,9 @@ impl<R: Registrar> ShortcutBook<R> {
 
 - Consumes: `Switcher`、`ShortcutBook`、`Settings`
 - Produces（画面との約束）：
-  - コマンド：`connected_monitors() -> MonitorInfo[]`（失敗は `DdcError` の文字列）、`all_monitors() -> MonitorInfo[]`（表の全部）、`switch_input(target)`、`get_shortcuts() -> ShortcutState[]`、`set_shortcut(target, accelerator | null) -> ShortcutState[]`（失敗は `ShortcutError` の文字列）、`set_shortcuts_paused(paused)`、`open_settings()`、`hide_panel()`
-  - `MonitorInfo` は `{ id, name, inputs: { target, name, connector }[] }`。同じ機種が2台でも1つにまとめる。表にない `target` は受け付けない
-  - イベント：`panel-opened`（開くたび。画面はここでつながっているモニターを調べ直す）、`switch-result`（`{ target: string, error: DdcError | null }`。無視した押下では出さない）、`shortcuts-changed`（`ShortcutState[]`）
+  - コマンド：`connected_monitors() -> MonitorInfo[]`（失敗は `SwitchError` の文字列）、`all_monitors() -> MonitorInfo[]`（表の全部）、`switch_input(target)`、`get_shortcuts() -> ShortcutState[]`、`set_shortcut(target, accelerator | null) -> ShortcutState[]`（失敗は `ShortcutError` の文字列）、`set_shortcuts_paused(paused)`、`open_settings()`、`hide_panel()`
+  - `MonitorInfo` は `{ id, name, usbOnly, inputs: { target, name, connector }[] }`（`usbOnly` は `EizoUsb` の機種で真）。同じ機種が2台でも1つにまとめる。表にない `target` は受け付けない
+  - イベント：`panel-opened`（開くたび。画面はここでつながっているモニターを調べ直す）、`switch-result`（`{ target: string, error: SwitchError | null }`。無視した押下では出さない）、`shortcuts-changed`（`ShortcutState[]`）
   - `pub fn panel_position(icon: Rect, panel: Size, screen: Rect) -> Point`、`pub fn should_open(visible: bool, since_hidden: Option<Duration>) -> bool`（`Rect`・`Size`・`Point` は、この中で決める整数の型。単位は物理ピクセル）
 
 - [ ] **Step 1:** 位置と開け閉めの落ちるテストを書く
@@ -354,7 +408,7 @@ impl<R: Registrar> ShortcutBook<R> {
 - [ ] **Step 4:** 全部のチェックを通す。`bun run tauri dev` で、アイコンからの開け閉め、外を押して閉じること、`⌃⌥1` で命令が1回送られることを確かめる（モニターが暗くなるので、持ち主に先に伝える）
 - [ ] **Step 5:** `feat: run from the menu bar with global shortcuts` でコミットする
 
-### Task 6: パネルの画面（Mac の見た目）
+### Task 7: パネルの画面（Mac の見た目）
 
 **Files:**
 
@@ -367,9 +421,9 @@ impl<R: Registrar> ShortcutBook<R> {
 - Produces:
 
 ```ts
-export type DdcError = "monitorNotFound" | "sameModelTwice" | "sendFailed" | "unsupported";
+export type SwitchError = "monitorNotFound" | "sameModelTwice" | "sendFailed" | "unsupported";
 export interface MonitorInput { target: string; name: string; connector: "usbC" | "displayPort" | "hdmi" }
-export interface MonitorInfo { id: string; name: string; inputs: MonitorInput[] }
+export interface MonitorInfo { id: string; name: string; usbOnly: boolean; inputs: MonitorInput[] }
 export interface ShortcutState { target: string; accelerator: string | null; error: ShortcutError | null }
 export type Platform = "mac" | "windows";
 export function detectPlatform(userAgent: string): Platform; // "Windows" を含めば windows、ほかは mac
@@ -384,7 +438,7 @@ export interface Backend {
   openSettings(): Promise<void>;
   hidePanel(): Promise<void>;
   onPanelOpened(cb: () => void): () => void;
-  onSwitchResult(cb: (r: { target: string; error: DdcError | null }) => void): () => void;
+  onSwitchResult(cb: (r: { target: string; error: SwitchError | null }) => void): () => void;
   onShortcutsChanged(cb: (s: ShortcutState[]) => void): () => void;
 }
 export function Panel({ backend, platform }: { backend: Backend; platform: Platform }): JSX.Element;
@@ -392,19 +446,19 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
 
 - [ ] **Step 1:** 落ちるテストを書く
   - `formatShortcut("Control+Alt+Digit1", "mac")` は `⌃⌥1`、`"windows"` は `Ctrl+Alt+1`。`Control+Alt+Shift+Super+KeyA` は `⌃⌥⇧⌘A` と `Ctrl+Alt+Shift+Win+A`
-  - 1台のとき：4つのボタンが表の順に並び、機種の名前は出ない。2台のとき：機種の名前が見出しになり、それぞれの下に4つずつ並ぶ（同じ名前のボタンも、見出しと合わせて読み上げで区別できる）
+  - 1台のとき：4つのボタンが表の順に並び、機種の名前は出ない。2台以上のとき：機種の名前が見出しになり、それぞれの下に4つずつ並ぶ（同じ名前のボタンも、見出しと合わせて読み上げで区別できる）
   - `panel-opened` のたびに調べ直す。調べている間は、前の並びを出したままにする。途中で別の結果が届いても、最後に始めた分だけを使う
   - 1台もないとき：「対応しているモニターが見つかりません。つないでいるか確かめてください」と「もう一度探す」が出る
   - ボタンを押すと、その `target` で `switchInput` が1回呼ばれる。ショートカットがない端子には何も添えない
   - `switch-result` の `error: null` で、その端子だけが `data-lit="true"` になり、900ミリ秒後に消える。押しただけでは光らない
-  - 失敗の文言：`monitorNotFound` は「45GX950A-B が見つかりません。つないでいるか確かめてください」（名前は `target` の機種）、`sameModelTwice` は「同じ機種が2台つながっているため、切り替えられません」、`sendFailed` は「切り替えの命令を送れませんでした」、`unsupported` は「この PC からの切り替えには、まだ対応していません」。`role="status"` に出し、次に送れたら消える。失敗してもボタンは押せる
+  - 失敗の文言：`monitorNotFound` は「45GX950A-B が見つかりません。つないでいるか確かめてください」（名前は `target` の機種）、`usbOnly` の機種では「EV2785 が見つかりません。モニターの USB-C の口につないだ PC からだけ切り替えられます」、`sameModelTwice` は「同じ機種が2台つながっているため、切り替えられません」、`sendFailed` は「切り替えの命令を送れませんでした」、`unsupported` は「この PC からの切り替えには、まだ対応していません」。`role="status"` に出し、次に送れたら消える。失敗してもボタンは押せる
   - Esc で `hidePanel`、「ショートカットを設定…」で `openSettings`
 - [ ] **Step 2:** 落ちるのを確かめ、作って通す
-- [ ] **Step 3:** Mac の見た目を作る（`DESIGN.md` の「Mac：端子のかたち」と見比べた案の B）。2台のときは窓の高さを広げる。文言の場所は先に取っておき、出ても配置がずれないようにする。色は `data-platform` ごとのテーマの値だけを使う。書体は `@fontsource/ibm-plex-sans-jp`（400・600）。動きを減らす設定では、光り方の動きを止める。ダークの色を決め、文字と背景の明るさの比が 4.5:1 以上あることを確かめて `DESIGN.md` に書き足す
+- [ ] **Step 3:** Mac の見た目を作る（`DESIGN.md` の「Mac：端子のかたち」と見比べた案の B）。2台以上のときは窓の高さを広げ、画面に収まらなければ中を送れるようにする。文言の場所は先に取っておき、出ても配置がずれないようにする。色は `data-platform` ごとのテーマの値だけを使う。書体は `@fontsource/ibm-plex-sans-jp`（400・600）。動きを減らす設定では、光り方の動きを止める。ダークの色を決め、文字と背景の明るさの比が 4.5:1 以上あることを確かめて `DESIGN.md` に書き足す
 - [ ] **Step 4:** `bun run tauri dev` で、ライトとダークの両方を画面の写しで確かめる
 - [ ] **Step 5:** 全部のチェックを通し、`feat: add the input panel` でコミットする
 
-### Task 7: 設定の画面
+### Task 8: 設定の画面
 
 **Files:**
 
@@ -414,12 +468,12 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
 
 **Interfaces:**
 
-- Consumes: Task 6 の `Backend`、`formatShortcut`
+- Consumes: Task 7 の `Backend`、`formatShortcut`
 - Produces: `readShortcut(e: KeyboardEvent): { accelerator: string } | { error: "needsModifier" } | null`（修飾キーだけのときは `null`）。`e.code` を使い、並びは Control・Alt・Shift・Super
 
 - [ ] **Step 1:** 落ちるテストを書く
   - `readShortcut`：Control と Alt と `Digit1` で `Control+Alt+Digit1`。`KeyA` だけ、Shift と `KeyA` は `needsModifier`。Control だけは `null`
-  - `allMonitors()` の機種ごとに見出しを付けて並べる（つながっていない機種も出す）
+  - `allMonitors()` の機種ごとに見出しを付けて並べる（つながっていない機種も出す）。`usbOnly` の機種だけ、見出しの下に「モニターの USB-C の口につないだ PC からだけ切り替えられます」と出す
   - 欄を押すと `setShortcutsPaused(true)` の後に「キーを押してください」と出る。キーを押すと `setShortcut` が呼ばれ、`setShortcutsPaused(false)` に戻る
   - 記録中の Esc と、欄の外への移動では、何も変えずに再開する。画面が消えるときも再開する
   - 「消す」で `setShortcut(target, null)`
@@ -429,15 +483,15 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
 - [ ] **Step 3:** `bun run tauri dev` で確かめる：記録中に `⌃⌥1` を押しても切り替わらずに記録されること、記録の途中で窓を閉じた後もショートカットが効くこと、変えた値が開き直しても残ること
 - [ ] **Step 4:** 全部のチェックを通し、`feat: add shortcut settings` でコミットする
 
-### Task 8: 実機での確認と、第1部のプルリクエスト
+### Task 9: 実機での確認と、第1部のプルリクエスト
 
 **Files:**
 
 - Modify: `README.md`、`CLAUDE.md`、`AGENTS.md`、設計書の「実機での確認」
 
-- [ ] **Step 0:** #4 が済んでいることと、45GX950B-B が `MODELS` に入っていることを確かめる。済んでいなければ、持ち主に相談する（45GX950A-B だけで先に出すか、待つか）
+- [ ] **Step 0:** #4 と #5 が済んでいることと、45GX950B-B と EV2785 が `MODELS` に入っていることを確かめる。済んでいなければ、持ち主に相談する（確かめた機種だけで先に出すか、待つか）
 - [ ] **Step 1:** `bun run tauri build` で作り、この Mac の「アプリケーション」に入れる。入れてよいかを先に持ち主に聞く
-- [ ] **Step 2:** 持ち主と確かめる：2つの機種それぞれの4つのボタン（2台を同時につなげるなら、2台の並びも）、Windows が映っているときの `⌃⌥1` での引き寄せ、連打しても暗くなるのが1回だけ、モニターを抜いたときの文言とつなぎ直した後の切り替え、ログインし直した後の自動起動、「終了」
+- [ ] **Step 2:** 持ち主と確かめる：3つの機種それぞれの4つのボタン（2台以上を同時につなげるなら、2台の並びも）、Windows が映っているときの `⌃⌥1` での引き寄せ、連打しても暗くなるのが1回だけ、モニターを抜いたときの文言とつなぎ直した後の切り替え、ログインし直した後の自動起動、「終了」
 - [ ] **Step 3:** `README.md` に使い方・入れ方を書き、「雛形から作った後にやること」の節を消す。`CLAUDE.md` に、Tauri と実機の試験の節を足す。`AGENTS.md` に、P1 の観点として「実機で確かめていない命令や値を機種の表に足す変更、表にないモニターに送りうる変更」を足す。結果を設計書に書く
 - [ ] **Step 4:** 全部のチェックを通してコミットする。`codex review --base main` を1回行い、指摘を1件ずつ判断する
 - [ ] **Step 5:** 最終レビューを行い、直すものを直す。プッシュして CI を確かめ、`CLAUDE.md` の決まりに沿ってプルリクエストを作り、Codex の自動レビューに対応する。マージは持ち主の依頼を待つ
@@ -446,17 +500,17 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
 
 ## 第2部：Windows に対応する
 
-### Task 9: Windows の送り方と CI
+### Task 10: Windows の送り方と CI
 
 **Files:**
 
-- Create: `src-tauri/src/ddc/nvapi.rs`
-- Modify: `src-tauri/src/ddc/mod.rs`、`src-tauri/Cargo.toml`（Windows だけの依存に `libloading`）、`.github/workflows/ci.yml`
+- Create: `src-tauri/src/monitor/nvapi.rs`
+- Modify: `src-tauri/src/monitor/mod.rs`、`src-tauri/Cargo.toml`（Windows だけの依存に `libloading`）、`.github/workflows/ci.yml`
 
 **Interfaces:**
 
 - Consumes: `MonitorLink`、`switch_packet`、`identify`
-- Produces: `NvapiLink`。Windows の `platform_link()` が返す
+- Produces: `NvapiLink`。Windows の `platform_link()` で、`CombinedLink` の `ddc` に使う
 
 - [ ] **Step 1:** `ci.yml` の共通ワークフローを、shared-workflows の新しい版に全部そろえる。`rust` を Linux・Mac・Windows の3つで呼ぶ（入力値の名前はその版の README に合わせる）。プッシュして3つとも通るまで直す
 - [ ] **Step 2:** 構造体の形の落ちるテストを書く（64ビット）：`NvI2cInfoV3` は 64 バイトで `version` は `64 | 3 << 16`、`NvEdidV3` は 272 バイトで `version` は `272 | 3 << 16`。CI の Windows で落ちるのを確かめる
@@ -467,7 +521,7 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
   4. DLL がない、または関数が得られないときは `Unsupported`。モニターがなければ `MonitorNotFound`、同じ機種が2台なら `SameModelTwice`。書き込みの失敗は `SendFailed`
 - [ ] **Step 4:** 全部のチェックと CI を通し、`feat: switch the monitor from Windows with NVAPI` でコミットする
 
-### Task 10: Windows の見た目
+### Task 11: Windows の見た目
 
 **Files:**
 
@@ -475,12 +529,12 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
 - Test: `src/panel/Panel.test.tsx`、`src/settings/Settings.test.tsx`
 
 - [ ] **Step 1:** パネルと設定のテストを、`platform` が `mac` と `windows` の両方で走るようにする（`describe.each`）。Windows では、設定への入り口が「設定」、ショートカットが `Ctrl+Alt+1` の形になることを足す。落ちるのを確かめる
-- [ ] **Step 2:** `DESIGN.md` の「Windows：有機 EL の黒」と見比べた案の C のとおりに作る。OS がライトでも黒のまま。2台のときは弧を2段にする。書体は `@fontsource/murecho`（300・500・700）で、使う OS の書体だけを読み込む
+- [ ] **Step 2:** `DESIGN.md` の「Windows：有機 EL の黒」と見比べた案の C のとおりに作る。OS がライトでも黒のまま。2台以上のときは、弧を台数分の段にする。書体は `@fontsource/murecho`（300・500・700）で、使う OS の書体だけを読み込む
 - [ ] **Step 3:** 開発中だけ `?platform=windows` で見た目を替えられるようにし（`import.meta.env.DEV` のときだけ）、この Mac で画面の写しを撮って確かめる。文字と背景の明るさの比が 4.5:1 以上あることも確かめる
 - [ ] **Step 4:** 全部のチェックを通し、`feat: add the Windows look` でコミットする
 
-### Task 11: Windows の実機での確認と、第2部のプルリクエスト
+### Task 12: Windows の実機での確認と、第2部のプルリクエスト
 
 - [ ] **Step 1:** `ci.yml` に `windows-installer` のジョブを足す。手で動かしたとき（`github.event_name == 'workflow_dispatch'`）だけ、`windows-latest` で `bun run tauri build --bundles nsis` を行い、インストーラーを30日間の成果物として置く。権限は `contents: read` だけ、アクションは SHA で固定する。`ci.yml` は main にあり手で動かせるので、マージの前でも `gh workflow run ci.yml --ref <ブランチ>` で作れる。ダウンロードと入れ方（署名がないための警告の進め方も）を `README.md` に書く
 - [ ] **Step 2:** 持ち主にお願いする確認を、このリポジトリのイシューにする：入れ方、4つのボタン、Mac が映っているときの `Ctrl+Alt+2` での引き寄せ、連打、パネルの位置、見た目、自動起動、「終了」
-- [ ] **Step 3:** 結果を受けて直し、設計書に書く。`codex review --base main` を1回行い、最終レビューの後、Task 8 の Step 5 と同じ手順でプルリクエストを作る
+- [ ] **Step 3:** 結果を受けて直し、設計書に書く。`codex review --base main` を1回行い、最終レビューの後、Task 9 の Step 5 と同じ手順でプルリクエストを作る
