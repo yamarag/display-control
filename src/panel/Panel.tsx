@@ -18,6 +18,12 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
   const { shortcuts } = useShortcuts(backend);
   const { result, setResult } = useSwitchResult(backend);
 
+  // 押した入力のモニターが見つからなかったら、並びが古いので探し直す。
+  // 探し直しは結果を出さないので、繰り返しにはならない
+  useEffect(() => {
+    if (result?.error === "monitorNotFound") search();
+  }, [result, search]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") void backend.hidePanel();
@@ -161,6 +167,10 @@ function InputButton({
         "relative gap-3.5 py-2.5 text-[15px]/5.5 font-semibold data-lit:z-10 data-lit:shadow-lit motion-safe:data-lit:animate-lit",
       )}
       onClick={onPress}
+      onKeyDown={(event) => {
+        // 押しっぱなしのキーの繰り返しは click になって、命令を何度も送ってしまう
+        if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+      }}
     >
       <ConnectorIcon
         connector={input.connector}

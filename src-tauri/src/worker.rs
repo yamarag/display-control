@@ -556,13 +556,13 @@ mod tests {
         // Changing inputs, the monitor does not answer for a while.
         *bench.link.connected.lock().unwrap() = Ok(vec![]);
         bench.press_shortcut(KEY_1, 100);
-        bench.press_shortcut(KEY_1, 1499);
+        bench.press_shortcut(KEY_1, 1400);
         assert_eq!(
             bench.reports(),
             [Report::Switch(Some("first/usbC".into()), None, false)]
         );
         // Later it is a new press, and the missing monitor is worth telling.
-        bench.press_shortcut(KEY_1, 1500);
+        bench.press_shortcut(KEY_1, 1600);
         assert_eq!(
             bench.reports(),
             [Report::Switch(

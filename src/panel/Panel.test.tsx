@@ -245,6 +245,80 @@ describe("切り替え", () => {
     expect(screen.getByRole("status")).toHaveTextContent("同じショートカットを使っています");
   });
 
+  describe("押したときにモニターが見つからなかったら", () => {
+    const gone = () => {
+      const fake = fakeBackend([four]);
+      return fake;
+    };
+
+    it.each(["イベント", "頼むのに失敗"])(
+      "%s で届いたら、探し直して、いなければ「もう一度探す」を出す（文言は1つ）",
+      async (via) => {
+        const { backend, sendSwitchResult } = gone();
+        render(<Panel backend={backend} platform="mac" />);
+        await act(async () => {});
+        expect(backend.connectedMonitors).toHaveBeenCalledTimes(1);
+
+        backend.connectedMonitors.mockResolvedValueOnce([]);
+        if (via === "イベント") {
+          await act(async () =>
+            sendSwitchResult({ target: "four/USB-C", error: "monitorNotFound" }),
+          );
+        } else {
+          backend.switchInput.mockRejectedValueOnce("monitorNotFound");
+          await act(async () => fireEvent.click(button("USB-C")));
+        }
+        expect(backend.connectedMonitors).toHaveBeenCalledTimes(2);
+        expect(screen.getAllByText(notFound)).toHaveLength(1);
+        expect(button("もう一度探す")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "USB-C" })).not.toBeInTheDocument();
+        expect(
+          screen.getByText(
+            "EV2785 は、モニターの USB-C の口につないだ PC からだけ切り替えられます",
+          ),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it("探し直して見つかったら、ボタンも文言も次の結果まで残し、もう探さない", async () => {
+      const { backend, sendSwitchResult } = gone();
+      render(<Panel backend={backend} platform="mac" />);
+      await act(async () => {});
+      await act(async () => sendSwitchResult({ target: "four/USB-C", error: "monitorNotFound" }));
+      expect(backend.connectedMonitors).toHaveBeenCalledTimes(2);
+      expect(button("USB-C")).toBeInTheDocument();
+      expect(screen.getAllByText(notFound)).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: "もう一度探す" })).not.toBeInTheDocument();
+
+      await act(async () => {});
+      expect(backend.connectedMonitors).toHaveBeenCalledTimes(2);
+
+      act(() => sendSwitchResult({ target: "four/USB-C", error: null }));
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    });
+
+    it("ほかの失敗では探し直さない", async () => {
+      const { backend, sendSwitchResult } = gone();
+      render(<Panel backend={backend} platform="mac" />);
+      await act(async () => {});
+      await act(async () => sendSwitchResult({ target: "four/USB-C", error: "sendFailed" }));
+      expect(backend.connectedMonitors).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("入力のボタンは、押しっぱなしのキーの繰り返しを受け付けない", async () => {
+    const { backend } = await renderPanel();
+    const usbC = button("USB-C");
+    fireEvent.click(usbC);
+    expect(backend.switchInput).toHaveBeenCalledOnce();
+    // 最初の押下は止めない（ブラウザが click にする）。繰り返しだけ止めて click にさせない
+    expect(fireEvent.keyDown(usbC, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(usbC, { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(usbC, { key: " ", repeat: true })).toBe(false);
+    // Tab などは止めない
+    expect(fireEvent.keyDown(usbC, { key: "Tab", repeat: true })).toBe(true);
+  });
+
   it("1台もないときに見つからない失敗が届いても、同じ文言を2つ出さない", async () => {
     const { sendSwitchResult } = await renderPanel([]);
     act(() => sendSwitchResult({ target: null, error: "monitorNotFound" }));

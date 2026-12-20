@@ -5,7 +5,9 @@ use std::time::{Duration, Instant};
 
 use crate::monitor::{Model, MonitorLink, SwitchError, Target};
 
-/// Presses of the same input within this time after it was sent are ignored.
+/// Presses of the same input within this time after it was sent are ignored. It is measured from
+/// the later of the press and the end of the send, so presses that waited for a slow send are
+/// ignored too.
 pub const REPEAT_WINDOW: Duration = Duration::from_millis(1500);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -16,10 +18,13 @@ pub enum Outcome {
 
 struct LastSent {
     key: String,
+    /// The later of the press and the end of the send.
     at: Instant,
 }
 
 impl LastSent {
+    /// The one rule for `is_repeat` and `switch`: a press of the same input, less than
+    /// `REPEAT_WINDOW` after `at`. A press made before `at` counts as well.
     fn is_repeated_by(&self, key: &str, now: Instant) -> bool {
         self.key == key && now.saturating_duration_since(self.at) < REPEAT_WINDOW
     }
@@ -51,7 +56,9 @@ impl Switcher {
             .is_some_and(|last| last.is_repeated_by(&target.key(), now))
     }
 
-    /// Sends the command once. `now` is the time of the press.
+    /// Sends the command once. `now` is the time of the press. The repeat window starts at the end
+    /// of a successful send if that is later than the press: looking for the monitors can take
+    /// longer than the window, and a press made meanwhile must not send a second time.
     pub fn switch(&self, target: Target, now: Instant) -> Result<Outcome, SwitchError> {
         let mut last_sent = self.lock();
         let key = target.key();
@@ -61,7 +68,10 @@ impl Switcher {
             return Ok(Outcome::Ignored);
         }
         self.link.switch(target)?;
-        *last_sent = Some(LastSent { key, at: now });
+        *last_sent = Some(LastSent {
+            key,
+            at: now.max(Instant::now()),
+        });
         Ok(Outcome::Sent)
     }
 
@@ -155,7 +165,7 @@ mod tests {
         let link = FakeLink::default();
         let outcomes = press(
             &link,
-            &[(0, "first/usbC"), (100, "first/usbC"), (1499, "first/usbC")],
+            &[(0, "first/usbC"), (100, "first/usbC"), (1400, "first/usbC")],
         );
         assert_eq!(
             outcomes,
@@ -186,8 +196,9 @@ mod tests {
         assert!(!switcher.is_repeat(first, start), "a failed send counts");
 
         switcher.switch(first, start).unwrap();
-        assert!(switcher.is_repeat(first, after(1499)));
-        assert!(!switcher.is_repeat(first, after(1500)));
+        // The window starts when the send ended, a moment after `start`: keep away from the edge.
+        assert!(switcher.is_repeat(first, after(1400)));
+        assert!(!switcher.is_repeat(first, after(1600)));
         assert!(!switcher.is_repeat(other, after(100)));
         // Asking sends nothing: only the failed send and the good one.
         assert_eq!(link.sent().len(), 2);
@@ -202,7 +213,7 @@ mod tests {
             &[
                 (0, "first/usbC"),
                 (1000, "first/usbC"),
-                (1500, "first/usbC"),
+                (1600, "first/usbC"),
             ],
         );
         assert_eq!(
@@ -210,6 +221,54 @@ mod tests {
             [Ok(Outcome::Sent), Ok(Outcome::Ignored), Ok(Outcome::Sent)]
         );
         assert_eq!(link.sent(), ["first/usbC", "first/usbC"]);
+    }
+
+    #[test]
+    fn the_window_is_exactly_the_repeat_window_after_the_time_it_starts_at() {
+        let at = Instant::now();
+        let last = LastSent {
+            key: "first/usbC".into(),
+            at,
+        };
+        let just_before = at + REPEAT_WINDOW - Duration::from_nanos(1);
+        assert!(last.is_repeated_by("first/usbC", just_before));
+        assert!(!last.is_repeated_by("first/usbC", at + REPEAT_WINDOW));
+        assert!(last.is_repeated_by("first/usbC", at));
+        assert!(!last.is_repeated_by("first/displayPort", at));
+    }
+
+    /// Takes `SLOW` to send.
+    struct SlowLink(FakeLink);
+
+    const SLOW: Duration = Duration::from_millis(100);
+
+    impl MonitorLink for SlowLink {
+        fn connected(&self) -> Result<Vec<&'static Model>, SwitchError> {
+            self.0.connected()
+        }
+
+        fn switch(&self, target: Target) -> Result<(), SwitchError> {
+            thread::sleep(SLOW);
+            self.0.switch(target)
+        }
+    }
+
+    #[test]
+    fn the_window_starts_when_the_send_ends() {
+        let link = FakeLink::default();
+        let switcher = Switcher::new(Box::new(SlowLink(link.clone())));
+        let start = Instant::now();
+        let first = Target::parse(TEST_MODELS, "first/usbC").unwrap();
+        let after = |ms| start + Duration::from_millis(ms);
+
+        assert_eq!(switcher.switch(first, start), Ok(Outcome::Sent));
+        // Pressed while the send was going on: a repeat, however the window is measured.
+        assert_eq!(switcher.switch(first, after(50)), Ok(Outcome::Ignored));
+        assert!(switcher.is_repeat(first, after(50)));
+        // 1550 ms after the press is past the window, but only about 1450 ms after the send.
+        assert_eq!(switcher.switch(first, after(1550)), Ok(Outcome::Ignored));
+        assert!(switcher.is_repeat(first, after(1550)));
+        assert_eq!(link.sent(), ["first/usbC"]);
     }
 
     #[test]
