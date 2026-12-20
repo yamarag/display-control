@@ -3,7 +3,9 @@
 use std::ffi::{c_char, c_void};
 use std::ptr::null_mut;
 
-use super::{MODELS, Method, Model, MonitorLink, SwitchError, Target, identify, switch_packet};
+use super::{
+    MODELS, Method, Model, MonitorLink, SwitchError, Target, identify, only_one, switch_packet,
+};
 
 const EDID_WRITE_ADDRESS: u32 = 0xA0;
 const EDID_READ_ADDRESS: u32 = 0xA1;
@@ -210,15 +212,6 @@ fn find_monitors() -> Vec<(Bus, &'static Model)> {
         .collect()
 }
 
-fn only_one<T>(monitors: Vec<T>, is_target: impl Fn(&T) -> bool) -> Result<T, SwitchError> {
-    let mut matches = monitors.into_iter().filter(is_target);
-    let first = matches.next().ok_or(SwitchError::MonitorNotFound)?;
-    match matches.next() {
-        None => Ok(first),
-        Some(_) => Err(SwitchError::SameModelTwice),
-    }
-}
-
 /// The command for the target, or `None` if its model is not switched over DDC.
 fn packet_for(target: Target) -> Option<[u8; 7]> {
     let Method::Ddc { source, code, .. } = target.model.method else {
@@ -301,18 +294,6 @@ mod tests {
         assert_eq!({ request.reply_bytes }, 0);
         assert!({ request.reply_buffer }.is_null());
         assert!({ request.completion }.is_none());
-    }
-
-    #[test]
-    fn sends_only_when_the_model_is_connected_once() {
-        let only = |ids: &[&'static str]| {
-            let monitors = ids.iter().enumerate().map(|(i, id)| (i, *id)).collect();
-            only_one(monitors, |(_, id)| *id == "a").map(|(i, _)| i)
-        };
-        assert_eq!(only(&[]), Err(SwitchError::MonitorNotFound));
-        assert_eq!(only(&["b"]), Err(SwitchError::MonitorNotFound));
-        assert_eq!(only(&["b", "a"]), Ok(1));
-        assert_eq!(only(&["a", "b", "a"]), Err(SwitchError::SameModelTwice));
     }
 
     #[test]
