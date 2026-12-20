@@ -114,14 +114,31 @@ pub fn should_open(visible: bool, since_hidden: Option<Duration>) -> bool {
     !visible && since_hidden.is_none_or(|time| time > REOPEN_DELAY)
 }
 
-/// The screen the icon is on. On the Mac each screen's pixels are counted with its own scale, so
-/// the pixels of two screens can overlap. Then the one whose menu bar is as high as the icon wins.
-fn screen_of(icon: Rect, screens: &[Screen]) -> Option<Screen> {
-    let menu_bar = |screen: &Screen| screen.work_area.y - screen.bounds.y;
+/// The screen the icon is on.
+///
+/// An icon in the Mac's menu bar is at the top of its screen, or above it while a full-screen app
+/// hides the menu bar, so the screen whose top is nearest wins. Each screen's pixels are counted
+/// with its own scale there, so the pixels of two screens can overlap. Then the one whose menu bar
+/// is as high as the icon wins.
+fn screen_of(icon: Rect, screens: &[Screen], in_menu_bar: bool) -> Option<Screen> {
+    let (x, y) = icon.center();
+    if !in_menu_bar {
+        let mut screens = screens.iter();
+        return screens
+            .find(|screen| screen.bounds.contains((x, y)))
+            .copied();
+    }
     screens
         .iter()
-        .filter(|screen| screen.bounds.contains(icon.center()))
-        .min_by_key(|screen| menu_bar(screen).abs_diff(icon.height))
+        .filter(|Screen { bounds, .. }| (bounds.x..bounds.x + bounds.width).contains(&x))
+        .min_by_key(
+            |Screen {
+                 bounds, work_area, ..
+             }| {
+                let menu_bar = work_area.y - bounds.y;
+                (icon.y.abs_diff(bounds.y), menu_bar.abs_diff(icon.height))
+            },
+        )
         .copied()
 }
 
@@ -220,7 +237,7 @@ fn show_at(app: &AppHandle, icon: Option<Rect>) {
 fn position_at(panel: &WebviewWindow, icon: Rect) -> Option<Position> {
     let monitors = panel.available_monitors().ok()?;
     let screens: Vec<_> = monitors.iter().map(Screen::from).collect();
-    let screen = screen_of(icon, &screens)?;
+    let screen = screen_of(icon, &screens, cfg!(target_os = "macos"))?;
     let size = panel.outer_size().ok()?;
     // The size is counted with the scale of the screen the panel was on last.
     let resize = screen.scale / panel.scale_factor().ok()?;
@@ -408,9 +425,56 @@ mod tests {
             scale: 1.0,
         };
         let screens = [main, second];
-        assert_eq!(screen_of(rect(1800, 0, 30, 24), &screens), Some(main));
-        assert_eq!(screen_of(rect(-100, 300, 30, 24), &screens), Some(second));
-        assert_eq!(screen_of(rect(5000, 0, 30, 24), &screens), None);
+        assert_eq!(screen_of(rect(1800, 0, 30, 24), &screens, true), Some(main));
+        assert_eq!(
+            screen_of(rect(-100, 300, 30, 24), &screens, true),
+            Some(second)
+        );
+        assert_eq!(screen_of(rect(5000, 0, 30, 24), &screens, true), None);
+    }
+
+    #[test]
+    fn a_hidden_menu_bar_belongs_to_the_screen_below_it() {
+        // Over a full-screen app the icon waits above the screen, here inside the one on top.
+        let lower = Screen {
+            bounds: rect(0, 0, 4096, 2560),
+            work_area: rect(0, 0, 4096, 2560),
+            scale: 2.0,
+        };
+        let upper = Screen {
+            bounds: rect(-852, -2538, 6016, 2538),
+            work_area: rect(-852, -2538, 6016, 2538),
+            scale: 2.0,
+        };
+        let screens = [lower, upper];
+        assert_eq!(
+            screen_of(rect(2300, -62, 68, 60), &screens, true),
+            Some(lower)
+        );
+        assert_eq!(
+            screen_of(rect(2300, -2600, 68, 60), &screens, true),
+            Some(upper)
+        );
+    }
+
+    #[test]
+    fn a_taskbar_icon_belongs_to_the_screen_around_it() {
+        let screen = |bounds| Screen {
+            bounds,
+            work_area: bounds,
+            scale: 1.0,
+        };
+        let upper = screen(rect(0, -1080, 1920, 1080));
+        let lower = screen(SCREEN);
+        let screens = [lower, upper];
+        assert_eq!(
+            screen_of(rect(1800, -40, 30, 40), &screens, false),
+            Some(upper)
+        );
+        assert_eq!(
+            screen_of(rect(1800, 1040, 30, 40), &screens, false),
+            Some(lower)
+        );
     }
 
     #[test]
@@ -427,7 +491,13 @@ mod tests {
             scale: 1.0,
         };
         let screens = [retina, normal];
-        assert_eq!(screen_of(rect(2400, 0, 60, 48), &screens), Some(retina));
-        assert_eq!(screen_of(rect(2400, 0, 30, 24), &screens), Some(normal));
+        assert_eq!(
+            screen_of(rect(2400, 0, 60, 48), &screens, true),
+            Some(retina)
+        );
+        assert_eq!(
+            screen_of(rect(2400, 0, 30, 24), &screens, true),
+            Some(normal)
+        );
     }
 }

@@ -188,7 +188,10 @@ pub fn run() {
             open_settings,
             hide_panel
         ]);
-    tauri::Builder::default()
+    #[cfg_attr(not(target_os = "macos"), expect(unused_mut))]
+    let mut app = tauri::Builder::default()
+        // Starting at login must not take the focus from the app in use.
+        .activate_ignoring_other_apps(false)
         // It must be the first plugin. Its callback does not run on the main thread.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             let handle = app.clone();
@@ -217,21 +220,23 @@ pub fn run() {
         .invoke_handler(move |invoke| queue_shortcut_command(&invoke) || other_commands(invoke))
         .on_window_event(on_window_event)
         .setup(|app| {
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             panel::create_tray(app.handle())?;
             start_worker(app.handle(), queue)?;
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building tauri application")
-        .run(|_app, _event| {
-            // On the Mac, opening the app again does not start a second one but sends this.
-            #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = _event {
-                panel::show(_app);
-            }
-        });
+        .expect("error while building tauri application");
+    // Not in `setup`, which runs after the windows are made: a window made while this is still an
+    // ordinary app never shows over a full-screen app.
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    app.run(|_app, _event| {
+        // On the Mac, opening the app again does not start a second one but sends this.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = _event {
+            panel::show(_app);
+        }
+    });
 }
 
 #[cfg(test)]
