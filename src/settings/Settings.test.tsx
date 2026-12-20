@@ -9,7 +9,7 @@ const eizo = monitor("eizo", "EV2785", ["USB-C", "DisplayPort", "HDMI 1", "HDMI 
 
 const PROMPT = "キーを押してください";
 const SHARED = "もう1台のモニターと同じです。両方つないでいる間は使えません";
-const IN_USE = "ほかのアプリが使っているため、登録できません";
+const IN_USE = "登録できません。ほかのアプリが使っているか、使えないキーです";
 const NEEDS_MODIFIER = "Control・Option・Command のどれかと組み合わせてください";
 const DUPLICATE = "このモニターのほかの入力で使っています";
 

@@ -19,7 +19,7 @@ export function toSwitchError(error: unknown): SwitchError {
 
 const shortcutErrorMessages: Record<Exclude<ShortcutError, "needsModifier">, string> = {
   duplicate: "このモニターのほかの入力で使っています",
-  inUse: "ほかのアプリが使っているため、登録できません",
+  inUse: "登録できません。ほかのアプリが使っているか、使えないキーです",
   invalid: "この組み合わせは使えません",
   saveFailed: "設定を保存できませんでした",
 };
