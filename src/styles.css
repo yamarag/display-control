@@ -1,1 +1,76 @@
 @import "tailwindcss";
+@import "@fontsource/ibm-plex-sans-jp/400.css";
+@import "@fontsource/ibm-plex-sans-jp/600.css";
+
+/* マウスを乗せた行と、送れた合図で光っている行は、同じ塗りにする */
+@custom-variant filled (&:is(:hover, [data-lit]));
+
+/* 名前だけを決める。値は、下の data-platform ごとの節に書く（決まりは DESIGN.md） */
+@theme inline {
+  --font-sans: var(--font);
+
+  --color-panel: var(--panel);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-symbol: var(--symbol);
+  --color-line: var(--line);
+  --color-key: var(--key);
+  --color-key-filled: var(--key-filled);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-focus: var(--focus);
+
+  --radius-panel: var(--panel-radius);
+  --radius-row: var(--row-radius);
+
+  --shadow-lit: var(--lit);
+  --animate-lit: lit 900ms ease-out;
+}
+
+/* 光は、押した瞬間に強く広がり、塗りと一緒に消える */
+@keyframes lit {
+  from {
+    box-shadow: var(--lit-start);
+  }
+  to {
+    box-shadow: none;
+  }
+}
+
+/* Mac：端子のかたち */
+[data-platform="mac"] {
+  color-scheme: light dark;
+
+  --font: "IBM Plex Sans JP", sans-serif;
+  --panel-radius: 12px;
+  --row-radius: 8px;
+
+  --panel: rgb(248 249 251 / 0.88);
+  --text: #1f2430;
+  --muted: #5a6070;
+  --symbol: #2f5bea;
+  --line: rgb(31 36 48 / 0.1);
+  --key: rgb(31 36 48 / 0.06);
+  --key-filled: rgb(0 0 0 / 0.16);
+  --accent: #2f5bea;
+  --on-accent: #ffffff;
+  --focus: #2f5bea;
+  --glow: rgb(47 91 234 / 0.4);
+
+  --lit: 0 0 0 3px var(--glow);
+  --lit-start: 0 0 0 5px var(--glow), 0 0 18px 4px var(--glow);
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-platform="mac"] {
+    --panel: rgb(30 34 44 / 0.88);
+    --text: #e9ecf3;
+    --muted: #b0b7c6;
+    --symbol: #8fa8ff;
+    --line: rgb(233 236 243 / 0.12);
+    --key: rgb(233 236 243 / 0.06);
+    --accent: #3c69f0;
+    --focus: #8fa8ff;
+    --glow: rgb(143 168 255 / 0.45);
+  }
+}
