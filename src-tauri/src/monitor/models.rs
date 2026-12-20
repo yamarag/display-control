@@ -45,7 +45,7 @@ impl Model {
 /// (45GX950B-B: #4, EV2785: #5, 43UD79T-B: #6).
 pub static MODELS: &[Model] = &[Model {
     id: "45gx950a",
-    name: "LG UltraGear 45GX950A-B",
+    name: "45GX950A-B",
     method: Method::Ddc {
         manufacturer: [0x1E, 0x6D],
         product_codes: &[0x9E9F],
