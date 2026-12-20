@@ -350,3 +350,11 @@ describe("窓", () => {
     expect(backend.hidePanel).not.toHaveBeenCalled();
   });
 });
+
+// Mac の WebKit は、`word-break: keep-all` だと「。」の後でも折り返さず、窓からはみ出す
+test("見つからない文言は、文の切れ目で折り返せる", async () => {
+  const { backend } = fakeBackend([]);
+  render(<Panel backend={backend} platform="mac" />);
+  const status = await screen.findByText(/見つかりません。/);
+  expect(status.querySelector("wbr")?.previousSibling).toHaveTextContent(/見つかりません。$/);
+});
