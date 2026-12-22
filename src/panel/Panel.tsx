@@ -94,6 +94,7 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
             設定
           </button>
         </div>
+        <UpdateRow backend={backend} />
       </main>
     );
   }
