@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { arcPanelWidth } from "./arc";
 import { ArcInputs } from "./ArcInputs";
 import { ListInputs } from "./ListInputs";
+import { UpdateRow } from "./UpdateRow";
 
 /** 光っている時間。styles.css の `--animate-lit` と同じ長さにする */
 const LIT_MS = 900;
@@ -120,6 +121,7 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
           ショートカットを設定…
         </button>
       </div>
+      <UpdateRow backend={backend} />
     </main>
   );
 }

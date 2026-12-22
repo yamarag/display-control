@@ -1,7 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "ディスプレイ切り替え",
-  "version": "0.1.0",
   "identifier": "io.github.yamarag.display-control",
   "build": {
     "frontendDist": "../dist",
@@ -42,6 +41,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "macOS": { "signingIdentity": "-" },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -50,5 +50,14 @@
       "icons/icon.ico"
     ],
     "windows": { "nsis": { "languages": ["Japanese"] } }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/yamarag/display-control/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "pubkey": ""
+    }
   }
 }

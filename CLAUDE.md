@@ -43,6 +43,16 @@
 - 画面の見た目は、`Backend` を作り物に差し替えて、ブラウザで確かめられる（`src/test/fakeBackend.ts` が形の見本）。開発中は、URL に `?platform=windows` か `?platform=mac` を付けると、別の OS の見た目になる
 - Windows 用のインストーラーは、`gh workflow run ci.yml --ref <ブランチ>` で CI に作らせる（`windows-installer` のジョブ。成果物は30日で消える）
 
+## リリース
+
+出し方は `README.md` の「リリースを出す」、作りは設計書の「リリースと自動更新」。
+
+- **タグを付けるのも、下書きを公開するのも、持ち主の依頼があったときだけ行う。** 公開すると、入れてあるアプリに更新が届くため
+- 版の番号は `src-tauri/Cargo.toml` の `version` だけで決める。`tauri.conf.json` に `version` を足さない
+- 更新用の署名の秘密鍵とパスワードは、GitHub の `release` 環境の Secrets と持ち主だけが持つ。中身を聞かない、表示しない。`tauri.conf.json` の `pubkey` は公開してよい。変えると、入れてあるアプリが更新を受け取れなくなる
+- リリースのワークフローか `scripts/release/` を変えてブランチにプッシュすると、使い捨ての鍵で練習が走る。通ることを確かめる
+- 更新を手元で試すときは、別の識別名と手元のサーバーを使う。識別名が同じだと、普段使っているアプリの設定と自動起動に触れる
+
 ## 秘密情報
 
 - 秘密情報はコミットしない。`.env.local`、`.env.*.local`、`.dev.vars` は `.gitignore` に入れてある。見本は `.env.example`
