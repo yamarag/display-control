@@ -1,14 +1,16 @@
-import { useEffect, useId, useState } from "react";
-import { ConnectorIcon } from "@/components/ConnectorIcon";
+import { useEffect, useState } from "react";
 import { MonitorNotice } from "@/components/MonitorNotice";
 import { rowStyle } from "@/components/rowStyle";
-import type { Backend, MonitorInfo, MonitorInput, SwitchResult } from "@/lib/backend";
+import type { Backend, SwitchResult } from "@/lib/backend";
 import { toSwitchError } from "@/lib/messages";
 import type { Platform } from "@/lib/platform";
 import { formatShortcut } from "@/lib/shortcut";
 import { useConnectedMonitors } from "@/lib/useConnectedMonitors";
 import { useShortcuts } from "@/lib/useShortcuts";
 import { cn } from "@/lib/utils";
+import { arcPanelWidth } from "./arc";
+import { ArcInputs } from "./ArcInputs";
+import { ListInputs } from "./ListInputs";
 
 /** 光っている時間。styles.css の `--animate-lit` と同じ長さにする */
 const LIT_MS = 900;
@@ -46,40 +48,74 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
     return state?.accelerator && !state.error ? formatShortcut(state.accelerator, platform) : null;
   };
 
+  const inputs = {
+    named: monitors.length > 1,
+    litTarget: result && !result.error ? result.target : null,
+    shortcutOf,
+    onPress: press,
+  };
+  const notice = {
+    error: problem,
+    missing: found?.problem,
+    onSearch: () => {
+      setResult(null);
+      search();
+    },
+  };
+  const openSettings = () => void backend.openSettings();
+
+  if (platform === "windows") {
+    return (
+      <main
+        aria-label="入力を切り替える"
+        style={{ width: arcPanelWidth(monitors) }}
+        className="flex max-h-(--screen-height) cursor-default flex-col rounded-panel border border-edge bg-panel text-text select-none"
+      >
+        {monitors.length > 0 && (
+          <div className="min-h-0 overflow-y-auto px-4 pt-4">
+            {monitors.map((monitor) => (
+              <ArcInputs key={monitor.id} monitor={monitor} {...inputs} />
+            ))}
+          </div>
+        )}
+        {/* 文言が出ても配置がずれないように、「設定」の横に3行分の場所をいつも取っておく */}
+        <div
+          className={cn("flex shrink-0 items-end pr-2 pb-2", found?.problem ? "flex-col" : "-mt-2")}
+        >
+          <div className={cn("min-w-0", found?.problem ? "w-full" : "flex-1")}>
+            <MonitorNotice {...notice} className="min-h-12 pr-1" />
+          </div>
+          <button
+            type="button"
+            className="flex-none rounded-row px-3 py-1.5 text-xs/4 font-light text-muted hover:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+            onClick={openSettings}
+          >
+            設定
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main
       aria-label="入力を切り替える"
-      className="flex max-h-(--screen-height) cursor-default flex-col rounded-panel bg-panel text-text select-none"
+      className="flex max-h-(--screen-height) w-80 cursor-default flex-col rounded-panel bg-panel text-text select-none"
     >
       {monitors.length > 0 && (
         <div className="min-h-0 overflow-y-auto mask-b-from-[calc(100%-8px)] p-2">
           {monitors.map((monitor) => (
-            <MonitorInputs
-              key={monitor.id}
-              monitor={monitor}
-              named={monitors.length > 1}
-              litTarget={result && !result.error ? result.target : null}
-              shortcutOf={shortcutOf}
-              onPress={press}
-            />
+            <ListInputs key={monitor.id} monitor={monitor} {...inputs} />
           ))}
         </div>
       )}
       {/* 文言が出ても配置がずれないように、並びの下には2行分の場所をいつも取っておく */}
-      <MonitorNotice
-        error={problem}
-        missing={found?.problem}
-        className="min-h-9"
-        onSearch={() => {
-          setResult(null);
-          search();
-        }}
-      />
+      <MonitorNotice {...notice} className="min-h-9" />
       <div className="mx-2 shrink-0 border-t border-line py-1.5">
         <button
           type="button"
           className={cn(rowStyle, "py-2 text-[13px]/5 text-muted")}
-          onClick={() => void backend.openSettings()}
+          onClick={openSettings}
         >
           ショートカットを設定…
         </button>
@@ -101,90 +137,4 @@ function useSwitchResult(backend: Backend) {
   }, [result]);
 
   return { result, setResult };
-}
-
-function MonitorInputs({
-  monitor,
-  named,
-  litTarget,
-  shortcutOf,
-  onPress,
-}: {
-  monitor: MonitorInfo;
-  named: boolean;
-  litTarget: string | null;
-  shortcutOf: (target: string) => string | null;
-  onPress: (target: string) => void;
-}) {
-  const headingId = useId();
-  return (
-    <section className="not-first:mt-2">
-      {named && (
-        <h2 id={headingId} className="px-3 pt-1 pb-1 text-xs/4 font-semibold text-muted">
-          {monitor.name}
-        </h2>
-      )}
-      {/* 印を消した一覧は、role がないと Safari が一覧として読み上げない */}
-      <ul role="list" aria-labelledby={named ? headingId : undefined}>
-        {monitor.inputs.map((input) => (
-          <li key={input.target}>
-            <InputButton
-              input={input}
-              label={named ? `${monitor.name} ${input.name}` : input.name}
-              lit={input.target === litTarget}
-              shortcut={shortcutOf(input.target)}
-              onPress={() => onPress(input.target)}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function InputButton({
-  input,
-  label,
-  lit,
-  shortcut,
-  onPress,
-}: {
-  input: MonitorInput;
-  label: string;
-  lit: boolean;
-  shortcut: string | null;
-  onPress: () => void;
-}) {
-  const shortcutId = useId();
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-describedby={shortcut ? shortcutId : undefined}
-      data-lit={lit || undefined}
-      className={cn(
-        rowStyle,
-        "relative gap-3.5 py-2.5 text-[15px]/5.5 font-semibold data-lit:z-10 data-lit:shadow-lit motion-safe:data-lit:animate-lit",
-      )}
-      onClick={onPress}
-      onKeyDown={(event) => {
-        // 押しっぱなしのキーの繰り返しは click になって、命令を何度も送ってしまう
-        if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
-      }}
-    >
-      <ConnectorIcon
-        connector={input.connector}
-        className="flex-none text-symbol group-filled:text-on-accent"
-      />
-      <span className="flex-1">{input.name}</span>
-      {shortcut && (
-        <kbd
-          id={shortcutId}
-          className="rounded-sm bg-key px-1 font-sans text-xs/4.5 font-normal text-muted tabular-nums group-filled:bg-key-filled group-filled:text-on-accent"
-        >
-          {shortcut}
-        </kbd>
-      )}
-    </button>
-  );
 }

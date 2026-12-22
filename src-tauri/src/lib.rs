@@ -137,6 +137,7 @@ fn queue_shortcut_command(invoke: &Invoke) -> bool {
 fn on_window_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     let (focused, closing) = match event {
+        WindowEvent::Resized(_) if window.label() == PANEL => return panel::resized(app),
         WindowEvent::Focused(focused) => (*focused, false),
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
@@ -221,6 +222,8 @@ pub fn run() {
         .invoke_handler(move |invoke| queue_shortcut_command(&invoke) || other_commands(invoke))
         .on_window_event(on_window_event)
         .setup(|app| {
+            #[cfg(target_os = "windows")]
+            panel::blacken_windows(app.handle())?;
             panel::create_tray(app.handle())?;
             start_worker(app.handle(), queue)?;
             Ok(())

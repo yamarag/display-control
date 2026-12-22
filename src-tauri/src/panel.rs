@@ -152,6 +152,8 @@ struct Memory {
     /// What the mouse button that is down on the icon does when it is released. Decided when it
     /// goes down, so that a slow click on the icon still closes the panel.
     opens_on_release: Option<bool>,
+    /// Where the icon was when the panel was last opened.
+    icon: Option<Rect>,
 }
 
 impl Memory {
@@ -177,9 +179,16 @@ impl PanelState {
 }
 
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
+    // The Mac recolors a black icon to fit the menu bar. Windows does not, so there the icon has a
+    // color that can be seen on a dark and on a light taskbar.
+    let icon = if cfg!(target_os = "windows") {
+        tauri::include_image!("icons/tray-windows.png")
+    } else {
+        tauri::include_image!("icons/tray.png")
+    };
     let quit = MenuItem::with_id(app, QUIT, "終了", true, None::<&str>)?;
     TrayIconBuilder::with_id(TRAY)
-        .icon_templated(tauri::include_image!("icons/tray.png"))
+        .icon_templated(icon)
         .tooltip("ディスプレイ切り替え")
         .menu(&Menu::with_items(app, &[&quit])?)
         .show_menu_on_left_click(false)
@@ -226,12 +235,38 @@ pub fn show(app: &AppHandle) {
 
 fn show_at(app: &AppHandle, icon: Option<Rect>) {
     if let Some(panel) = app.get_webview_window(PANEL) {
+        app.state::<PanelState>().memory().icon = icon;
         // If the place cannot be found out, the panel opens where it was.
         if let Some(position) = icon.and_then(|icon| position_at(&panel, icon)) {
             let _ = panel.set_position(position);
         }
         open_window(&panel);
     }
+}
+
+/// Keeps the panel at the icon when its content changes its size. A panel above a taskbar would
+/// otherwise grow over it. The Mac's panel hangs from the menu bar and grows down, so it can stay.
+pub fn resized(app: &AppHandle) {
+    let icon = app.state::<PanelState>().memory().icon;
+    if !cfg!(target_os = "macos")
+        && let Some(panel) = app.get_webview_window(PANEL)
+        && let Some(position) = icon.and_then(|icon| position_at(&panel, icon))
+    {
+        let _ = panel.set_position(position);
+    }
+}
+
+/// Windows draws a white edge around a window with a shadow, and gives the settings window a title
+/// bar in the color of the system. Both would stand out against the black windows.
+#[cfg(target_os = "windows")]
+pub fn blacken_windows(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(panel) = app.get_webview_window(PANEL) {
+        panel.set_shadow(false)?;
+    }
+    if let Some(settings) = app.get_webview_window(SETTINGS) {
+        settings.set_theme(Some(tauri::Theme::Dark))?;
+    }
+    Ok(())
 }
 
 fn position_at(panel: &WebviewWindow, icon: Rect) -> Option<Position> {

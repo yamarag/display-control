@@ -36,7 +36,7 @@ export function MonitorNotice({
         <div className="px-2 pt-2">
           <button
             type="button"
-            className={cn(rowStyle, "py-2 text-[13px]/5 font-semibold text-symbol")}
+            className={cn(rowStyle, "py-2 text-[13px]/5 font-semibold text-action")}
             onClick={onSearch}
           >
             もう一度探す
