@@ -16,20 +16,27 @@ concurrency:
 
 jobs:
   web:
-    uses: yamarag/shared-workflows/.github/workflows/web.yml@v1.0.1
+    uses: yamarag/shared-workflows/.github/workflows/web.yml@v1.1.0
   secrets:
-    uses: yamarag/shared-workflows/.github/workflows/secrets.yml@v1.0.1
+    uses: yamarag/shared-workflows/.github/workflows/secrets.yml@v1.1.0
   rust:
-    uses: yamarag/shared-workflows/.github/workflows/rust.yml@v1.0.1
+    name: rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    uses: yamarag/shared-workflows/.github/workflows/rust.yml@v1.1.0
+    with:
+      runs-on: ${{ matrix.os }}
   # 次のジョブは、その技術を足したら有効にする。足すときに満たすことは、
   # shared-workflows の README の「呼ぶ側の約束」を見る。Dependabot はコメントの行を上げないので、
   # 有効にするときは上のジョブと同じバージョンにそろえる。
   #
   # 中継役（relay/。Bun のワークスペースに typecheck・test）を足したら
   # worker:
-  #   uses: yamarag/shared-workflows/.github/workflows/worker.yml@v1.0.1
+  #   uses: yamarag/shared-workflows/.github/workflows/worker.yml@v1.1.0
   #
   # Supabase を足したら（mise.toml に Supabase CLI、package.json に test:integration。
   # ポートは 54320〜54329 のまま）
   # supabase:
-  #   uses: yamarag/shared-workflows/.github/workflows/supabase.yml@v1.0.1
+  #   uses: yamarag/shared-workflows/.github/workflows/supabase.yml@v1.1.0

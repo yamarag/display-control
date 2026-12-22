@@ -516,7 +516,7 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
 **Files:**
 
 - Create: `src-tauri/src/monitor/nvapi.rs`
-- Modify: `src-tauri/src/monitor/mod.rs`、`src-tauri/Cargo.toml`（Windows だけの依存に `libloading`）、`.github/workflows/ci.yml`
+- Modify: `src-tauri/src/monitor/mod.rs`、`src-tauri/Cargo.toml`（Windows だけの依存に `libloading` と `windows-sys`）、`.github/workflows/ci.yml`
 
 **Interfaces:**
 
@@ -525,7 +525,7 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
 
 - [ ] **Step 1:** `ci.yml` の共通ワークフローを、shared-workflows の新しい版に全部そろえる。`rust` を Linux・Mac・Windows の3つで呼ぶ（入力値の名前はその版の README に合わせる）。プッシュして3つとも通るまで直す
 - [ ] **Step 2:** 構造体の形の落ちるテストを書く（64ビット）：`NvI2cInfoV3` は 64 バイトで `version` は `64 | 3 << 16`、`NvEdidV3` は 272 バイトで `version` は `272 | 3 << 16`。CI の Windows で落ちるのを確かめる
-- [ ] **Step 3:** `NvapiLink` を作る。確認用のスクリプトで動いた手順と同じにする
+- [ ] **Step 3:** `NvapiLink` を作る。探すとき（`connected`）は、`QueryDisplayConfig` で使っている画面を並べ、`DisplayConfigGetDeviceInfo` の製造元と型番の数字を機種の表と照らし合わせるだけにし、NVAPI を使わない（2026-12-22、持ち主が選んだ）。送るときは、先に同じ方法で1台だけ見つかることを確かめてから、確認用のスクリプトで動いた次の手順で送る
   1. `nvapi64.dll` を読み込み、`nvapi_QueryInterface` で関数を得る：`Initialize` `0x0150E828`、`EnumPhysicalGPUs` `0xE5AC921F`、`GPU_GetConnectedOutputs` `0x1730BFC9`、`GPU_GetEDID` `0x37D32E69`、`I2CWrite` `0xE812EB07`
   2. つながっている出力を1ビットずつ見て、EDID の先頭128バイトから `identify` で機種を見分ける
   3. `I2CWrite` を1回呼ぶ：`isDdcPort` 1、`devAddress` `0x6E`、`regAddress` は命令の1バイト目（送り元）で `regAddrSize` 1、`data` は残りの6バイト、`speed` `0xFFFF`、`speedKhz` 0、`isPortIdSet` 0

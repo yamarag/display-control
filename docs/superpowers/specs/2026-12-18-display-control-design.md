@@ -287,7 +287,7 @@ Windows 11（NVIDIA、DisplayPort）から：
 - **モニターとのやりとり（Rust）**：送るバイト列を作る部分は共通にし、送る部分を OS ごとに分ける
   - Intel の Mac：IOFramebuffer の I2C。I2C は、表にあるモニターへ命令を送るときだけ使う。モニターを探すときは、Mac が持っている EDID の写し（IORegistry）を読むだけにし、装置には触らない。2026-12-20 に、ケーブルを抜いた直後に全部の I2C の口へ問い合わせ、グラフィックスの切り替え中だった Mac が固まったと見られるため
   - Apple シリコンの Mac：IOAVService（Apple の非公開の仕組み。m1ddc などと同じ）
-  - Windows：NVAPI（NVIDIA のドライバーに入っている `nvapi64.dll`）
+  - Windows：NVAPI（NVIDIA のドライバーに入っている `nvapi64.dll`）。NVAPI は、表にあるモニターへ命令を送るときだけ使う。モニターを探すときは、Windows の画面構成の情報（`QueryDisplayConfig` と `DisplayConfigGetDeviceInfo`）から製造元と型番の数字を読むだけにし、GPU のドライバーには直接問い合わせない（2026-12-22、持ち主が選んだ）。この情報の読み取りが装置に触らないとは、Microsoft の資料に書かれていないので、抜き差しの直後に固まらないかを実機で確かめる。Windows で使う設定になっていない画面は見つからない
   - EIZO：USB HID。Mac と Windows で同じ部品（`hidapi`）を使う。Apple シリコンの Mac でも同じ
   - モニターの見つけ方：EDID（EIZO は USB）の製造元と番号を、機種の表と照らし合わせる。表にないモニターには送らない
 - **画面（React）**：パネルと設定。起動した OS で見た目（B か C）を切り替える
