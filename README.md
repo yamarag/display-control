@@ -35,27 +35,41 @@
 
 ## Intel の Mac に入れる
 
-「手元で動かす」の準備をしてから作る。
+1. [最新のリリース](https://github.com/yamarag/display-control/releases/latest)から `display-control_<版>_universal.app.tar.gz` をダウンロードして開く
+2. 出てきた「ディスプレイ切り替え」を「アプリケーション」に入れる。前の版が入っていれば、終了してから置き換える
+3. 「アプリケーション」の中から開く。Apple の正式な署名がないので、最初は止められる。「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選ぶ
+
+最初の起動は、そのときの場所をログイン時の自動起動に登録し、後から直さない。別の場所で開くと、その場所が登録される。
+
+自分で作るときは、「手元で動かす」の準備をしてから次を実行する。`src-tauri/target/release/bundle/macos/` に `.app` ができる。
 
 ```bash
 bun run tauri build --bundles app
 ```
 
-`src-tauri/target/release/bundle/macos/` にできた `.app` を「アプリケーション」に入れてから、最初に開く。最初の起動は、そのときの場所をログイン時の自動起動に登録し、後から直さない。別の場所で開くと、その場所が登録される。
+## 更新
+
+起動の少し後と、その後は1日に1回、新しい版があるかを GitHub に確かめる。あれば、パネルのいちばん下に「新しい版」の行が出る。
+
+- 「更新する」を押すと、ダウンロードして入れ替え、アプリが開き直る。押すまでは何も入れない
+- 「あとで」を押すと、次にアプリを起動するまでパネルに出さない
+- 設定の窓のいちばん下で、今の版の番号を見たり、「更新を確かめる」を押してすぐに確かめたりできる
 
 ## リポジトリの中身
 
-| 場所                       | 中身                                                                                                                                                |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLAUDE.md`、`AGENTS.md`   | AIエージェントへの指示と、Codex（自動レビュー）が読むレビューの観点                                                                                 |
-| `DESIGN.md`                | デザインの決め方と、このアプリの決まり。画面を作るときに読む                                                                                        |
-| `.claude/`                 | Claude Code の設定とフック（秘密情報のファイルとロックファイルの編集、`bun test` を止める。編集後に Prettier で整える）                             |
-| `.githooks/`、`scripts/`   | コミットの前に gitleaks で秘密情報を調べる git のフック（`bun install` で登録）、worktree の準備（`setup-worktree.sh`）                             |
-| `src/`                     | 画面（React・TypeScript・Vite・Tailwind）。窓は `panel` と `settings` の2つで、`App` が窓の名前に合う画面を出す。画面のテストは隣の `*.test.tsx`    |
-| `src-tauri/`               | Tauri 2 の Rust 側（クレート `display-control`、ライブラリ `display_control_lib`）。窓・アイコン・権限の設定は `tauri.conf.json` と `capabilities/` |
-| `tests/scripts/`           | フックとスクリプトのテスト                                                                                                                          |
-| `.github/workflows/ci.yml` | [shared-workflows](https://github.com/yamarag/shared-workflows) の `web`・`secrets`・`rust` を呼ぶ。ほかのジョブは技術を足したら有効にする          |
-| `.github/dependabot.yml`   | GitHub Actions（shared-workflows のバージョンを含む）を月1回更新する                                                                                |
+| 場所                            | 中身                                                                                                                                                |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE.md`、`AGENTS.md`        | AIエージェントへの指示と、Codex（自動レビュー）が読むレビューの観点                                                                                 |
+| `DESIGN.md`                     | デザインの決め方と、このアプリの決まり。画面を作るときに読む                                                                                        |
+| `.claude/`                      | Claude Code の設定とフック（秘密情報のファイルとロックファイルの編集、`bun test` を止める。編集後に Prettier で整える）                             |
+| `.githooks/`、`scripts/`        | コミットの前に gitleaks で秘密情報を調べる git のフック（`bun install` で登録）、worktree の準備（`setup-worktree.sh`）                             |
+| `src/`                          | 画面（React・TypeScript・Vite・Tailwind）。窓は `panel` と `settings` の2つで、`App` が窓の名前に合う画面を出す。画面のテストは隣の `*.test.tsx`    |
+| `src-tauri/`                    | Tauri 2 の Rust 側（クレート `display-control`、ライブラリ `display_control_lib`）。窓・アイコン・権限の設定は `tauri.conf.json` と `capabilities/` |
+| `tests/scripts/`                | フックとスクリプトのテスト                                                                                                                          |
+| `.github/workflows/ci.yml`      | [shared-workflows](https://github.com/yamarag/shared-workflows) の `web`・`secrets`・`rust` を呼ぶ。ほかのジョブは技術を足したら有効にする          |
+| `scripts/release/`              | リリースのワークフローが使うスクリプト（版の番号とタグ、署名の確かめ、更新情報 `latest.json` の作成）                                               |
+| `.github/workflows/release.yml` | タグからリリースの下書きを作る。中身は、ほかのアプリでも使える形の `release-tauri.yml`                                                              |
+| `.github/dependabot.yml`        | GitHub Actions（shared-workflows のバージョンを含む）を月1回更新する                                                                                |
 
 技術を足したら、この表に足す。
 
@@ -88,3 +102,14 @@ cargo test --manifest-path src-tauri/Cargo.toml
 Cargo は `mise exec -- cargo ...` で動かす（Rust の版は `mise.toml`）。開発用の起動は `bun run tauri dev`。
 
 実機のモニターに命令を送る試験は、ふだんは走らない（`#[ignore]`）。走らせ方と注意は `CLAUDE.md` の「Tauri と実機の試験」にある。
+
+## リリースを出す
+
+最初に一度だけ、署名の鍵などの準備が要る（[#10](https://github.com/yamarag/display-control/issues/10)）。
+
+1. `src-tauri/Cargo.toml` の `version` を上げ、`mise exec -- cargo check --manifest-path src-tauri/Cargo.toml` で `Cargo.lock` も直して、main に入れる。版の番号はここだけにある
+2. main のそのコミットに、同じ番号のタグ（`v0.2.0` など）を付けてプッシュする
+3. CI がビルドと署名をして、GitHub Releases に下書きを作る
+4. 下書きを確かめて公開する。公開すると、入れてあるアプリに更新が届く
+
+付けたタグは直さない。間違えたら次の番号を出す。
