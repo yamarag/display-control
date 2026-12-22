@@ -25,6 +25,10 @@ it("Rust のコマンドを、決まった名前と引数で呼ぶ", async () =>
   await tauriBackend.setShortcut("45gx950a/usbC", null);
   await tauriBackend.openSettings();
   await tauriBackend.hidePanel();
+  await tauriBackend.getUpdateState();
+  await tauriBackend.checkForUpdate();
+  await tauriBackend.installUpdate();
+  await tauriBackend.dismissUpdate();
   expect(calls).toEqual([
     { command: "connected_monitors", args: {} },
     { command: "switch_input", args: { target: "45gx950a/usbC" } },
@@ -32,6 +36,10 @@ it("Rust のコマンドを、決まった名前と引数で呼ぶ", async () =>
     { command: "set_shortcut", args: { target: "45gx950a/usbC", accelerator: null } },
     { command: "open_settings", args: {} },
     { command: "hide_panel", args: {} },
+    { command: "get_update_state", args: {} },
+    { command: "check_for_update", args: {} },
+    { command: "install_update", args: {} },
+    { command: "dismiss_update", args: {} },
   ]);
 });
 

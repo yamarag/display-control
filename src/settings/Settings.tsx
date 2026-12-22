@@ -7,6 +7,7 @@ import { formatShortcut } from "@/lib/shortcut";
 import { useConnectedMonitors } from "@/lib/useConnectedMonitors";
 import { RECORDING_PROMPT, ShortcutField } from "./ShortcutField";
 import { useShortcutSettings } from "./useShortcutSettings";
+import { VersionRow } from "./VersionRow";
 
 const SHARED_MESSAGE = "もう1台のモニターと同じです。両方つないでいる間は使えません";
 
@@ -36,32 +37,35 @@ export function Settings({ backend, platform }: { backend: Backend; platform: Pl
   return (
     <main
       aria-label="ショートカットの設定"
-      className="h-screen cursor-default overflow-y-auto bg-window text-text select-none"
+      className="flex h-screen cursor-default flex-col bg-window text-text select-none"
     >
-      <MonitorNotice error={found?.problem} missing={found?.problem} onSearch={search} />
-      {monitors.map((monitor) => (
-        <MonitorShortcuts key={monitor.id} monitor={monitor}>
-          {monitor.inputs.map((input) => {
-            const accelerator = stateOf(input.target)?.accelerator;
-            return (
-              <ShortcutField
-                key={input.target}
-                input={input}
-                label={`${monitor.name} ${input.name}`}
-                shortcut={accelerator ? formatShortcut(accelerator, platform) : null}
-                recording={recording === input.target}
-                message={messageOf(monitor, input)}
-                onRecord={() => record(input.target)}
-                onClear={() => clear(input.target)}
-              />
-            );
-          })}
-        </MonitorShortcuts>
-      ))}
-      {/* 欄の中の変化は読み上げられないことがあるので、ここでも伝える */}
-      <p role="status" className="sr-only">
-        {recording && RECORDING_PROMPT}
-      </p>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <MonitorNotice error={found?.problem} missing={found?.problem} onSearch={search} />
+        {monitors.map((monitor) => (
+          <MonitorShortcuts key={monitor.id} monitor={monitor}>
+            {monitor.inputs.map((input) => {
+              const accelerator = stateOf(input.target)?.accelerator;
+              return (
+                <ShortcutField
+                  key={input.target}
+                  input={input}
+                  label={`${monitor.name} ${input.name}`}
+                  shortcut={accelerator ? formatShortcut(accelerator, platform) : null}
+                  recording={recording === input.target}
+                  message={messageOf(monitor, input)}
+                  onRecord={() => record(input.target)}
+                  onClear={() => clear(input.target)}
+                />
+              );
+            })}
+          </MonitorShortcuts>
+        ))}
+        {/* 欄の中の変化は読み上げられないことがあるので、ここでも伝える */}
+        <p role="status" className="sr-only">
+          {recording && RECORDING_PROMPT}
+        </p>
+      </div>
+      <VersionRow backend={backend} />
     </main>
   );
 }
