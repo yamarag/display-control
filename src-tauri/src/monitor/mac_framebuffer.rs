@@ -7,9 +7,7 @@
 use std::ffi::{CStr, c_char, c_void};
 use std::ptr::{null, null_mut};
 
-use super::{
-    MODELS, Method, Model, MonitorLink, SwitchError, Target, identify, only_one, switch_packet,
-};
+use super::{MODELS, Model, MonitorLink, SwitchError, Target, identify, only_one, packet_for};
 
 const MONITOR_WRITE_ADDRESS: u32 = 0x6E;
 
@@ -281,15 +279,6 @@ fn find_monitors() -> Vec<(IoObject, &'static Model)> {
     monitors_among(Buses::find().into_iter().flatten(), registered_edid)
 }
 
-/// The command for the target, or `None` if its model is not switched over DDC.
-fn packet_for(target: Target) -> Option<[u8; 7]> {
-    let Method::Ddc { source, code, .. } = target.model.method else {
-        return None;
-    };
-    let value = u8::try_from(target.input.value).ok()?;
-    Some(switch_packet(source, code, value))
-}
-
 /// Looks for the monitors again on every call, so plugging and unplugging needs no restart.
 pub struct MacFramebufferLink;
 
@@ -318,7 +307,6 @@ mod tests {
     use std::mem::{offset_of, size_of};
 
     use super::*;
-    use crate::monitor::{Connector, ModelInput};
 
     #[test]
     fn request_layout_matches_the_macos_sdk() {
@@ -382,32 +370,6 @@ mod tests {
         assert_eq!({ request.reply_bytes }, 0);
         assert!({ request.reply_buffer }.is_null());
         assert!({ request.completion }.is_none());
-    }
-
-    #[test]
-    fn builds_packets_only_for_ddc_models() {
-        static INPUTS: &[ModelInput] = &[ModelInput {
-            id: "usbC",
-            name: "USB-C",
-            connector: Connector::UsbC,
-            value: 0xD1,
-        }];
-        static USB: Model = Model {
-            id: "usb",
-            name: "Usb",
-            method: Method::EizoUsb { product_id: 1 },
-            inputs: INPUTS,
-        };
-        let lg = Target::parse(MODELS, "45gx950a/usbC").unwrap();
-        assert_eq!(
-            packet_for(lg),
-            Some([0x50, 0x84, 0x03, 0xF4, 0x00, 0xD1, 0x9C])
-        );
-        let usb = Target {
-            model: &USB,
-            input: &INPUTS[0],
-        };
-        assert_eq!(packet_for(usb), None);
     }
 
     /// Switches the real monitor to this Mac. Run it only while someone is watching.

@@ -28,5 +28,10 @@ tauri-plugin-single-instance = "2"
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 hidapi = { version = "2", default-features = false, features = ["macos-shared-device", "windows-native"] }
 
+# Finding the monitors, and loading NVAPI, which comes with the NVIDIA driver.
+[target.'cfg(target_os = "windows")'.dependencies]
+libloading = "0.9"
+windows-sys = { version = "0.61", features = ["Win32_Devices_Display", "Win32_Foundation", "Win32_Graphics_Gdi"] }
+
 [dev-dependencies]
 tempfile = "3.27.0"

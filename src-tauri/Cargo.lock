@@ -730,6 +730,7 @@ name = "display-control"
 version = "0.1.0"
 dependencies = [
  "hidapi",
+ "libloading",
  "serde",
  "serde_json",
  "tauri",
@@ -738,6 +739,7 @@ dependencies = [
  "tauri-plugin-global-shortcut",
  "tauri-plugin-single-instance",
  "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -9,6 +9,15 @@ pub fn identify(models: &'static [Model], edid: &[u8]) -> Option<&'static Model>
     }
     let manufacturer = [block[8], block[9]];
     let product = u16::from_le_bytes([block[10], block[11]]);
+    find_model(models, manufacturer, product)
+}
+
+/// Finds the model switched over DDC by the two manufacturer bytes and the product code of an EDID.
+pub fn find_model(
+    models: &'static [Model],
+    manufacturer: [u8; 2],
+    product: u16,
+) -> Option<&'static Model> {
     models.iter().find(|m| match &m.method {
         Method::Ddc {
             manufacturer: mfg,
