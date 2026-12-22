@@ -1,0 +1,47 @@
+name: Release
+
+# A version tag makes a draft release. A change to the release parts themselves only rehearses:
+# it builds with a throwaway key and drafts nothing.
+on:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+    # Not looked at for tags.
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/release-tauri.yml
+      - scripts/release/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-tauri.yml
+    with:
+      name: display-control
+      publish: ${{ github.ref_type == 'tag' }}
+      # One entry for each operating system. See `builds` in release-tauri.yml.
+      builds: |
+        [
+          {
+            "os": "macos-latest",
+            "target": "universal-apple-darwin",
+            "rust-targets": "x86_64-apple-darwin aarch64-apple-darwin",
+            "bundles": "app",
+            "file": "macos/*.app.tar.gz",
+            "suffix": "universal.app.tar.gz",
+            "platforms": "darwin-x86_64,darwin-aarch64"
+          }
+        ]
+    # They exist only in the `release` environment, which the build job enters. Naming them here
+    # is what lets that job see them.
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
