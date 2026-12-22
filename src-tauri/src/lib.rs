@@ -3,6 +3,7 @@ pub mod panel;
 pub mod settings;
 pub mod shortcuts;
 pub mod switcher;
+pub mod updates;
 pub mod worker;
 
 use std::sync::Arc;
@@ -21,6 +22,7 @@ use panel::{PANEL, PanelState, SETTINGS};
 use settings::Settings;
 use shortcuts::{Registrar, ShortcutState};
 use switcher::Switcher;
+use updates::Updates;
 use worker::{Job, Jobs, Reporter, SwitchResult, Worker, initialize_autostart};
 
 struct OsShortcuts(AppHandle);
@@ -186,8 +188,13 @@ pub fn run() {
             connected_monitors,
             switch_input,
             open_settings,
-            hide_panel
+            hide_panel,
+            updates::get_update_state,
+            updates::check_for_update,
+            updates::install_update,
+            updates::dismiss_update
         ]);
+    let context = tauri::generate_context!();
     let builder = tauri::Builder::default();
     // Starting at login must not take the focus from the app in use.
     #[cfg(target_os = "macos")]
@@ -215,6 +222,8 @@ pub fn run() {
                 })
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(Updates::new(context.package_info().version.to_string()))
         .manage(Jobs::new(jobs))
         .manage(Arc::new(Switcher::new(platform_link())))
         .manage(PanelState::default())
@@ -223,9 +232,12 @@ pub fn run() {
         .setup(|app| {
             panel::create_tray(app.handle())?;
             start_worker(app.handle(), queue)?;
+            if !cfg!(debug_assertions) && !tauri::is_dev() {
+                updates::start(app.handle())?;
+            }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application");
     // Not in `setup`, which runs after the windows are made: a window made while this is still an
     // ordinary app never shows over a full-screen app.
