@@ -22,6 +22,7 @@ serde_json = "1"
 tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
 
 # The USB link for EIZO monitors. Linux builds (CI) leave it out.
 # `macos-shared-device` opens devices without seizing them, so EIZO's own software keeps working.

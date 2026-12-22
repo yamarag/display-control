@@ -4,6 +4,7 @@ import type {
   MonitorInput,
   ShortcutState,
   SwitchResult,
+  UpdateState,
 } from "@/lib/backend";
 
 const connectors: Record<string, MonitorInput["connector"]> = {
@@ -51,6 +52,14 @@ export function fakeBackend(monitors: MonitorInfo[] = [], shortcuts: ShortcutSta
   const windowOpened = channel<void>();
   const switchResult = channel<SwitchResult>();
   const shortcutsChanged = channel<ShortcutState[]>();
+  const updateChanged = channel<UpdateState>();
+  let update: UpdateState = {
+    currentVersion: "0.1.0",
+    newVersion: null,
+    dismissed: false,
+    phase: "idle",
+    problem: null,
+  };
   const backend = {
     connectedMonitors: vi.fn<Backend["connectedMonitors"]>(async () => monitors),
     switchInput: vi.fn<Backend["switchInput"]>(async () => {}),
@@ -64,16 +73,29 @@ export function fakeBackend(monitors: MonitorInfo[] = [], shortcuts: ShortcutSta
     setShortcutsPaused: vi.fn<Backend["setShortcutsPaused"]>(async () => {}),
     openSettings: vi.fn<Backend["openSettings"]>(async () => {}),
     hidePanel: vi.fn<Backend["hidePanel"]>(async () => {}),
+    getUpdateState: vi.fn<Backend["getUpdateState"]>(async () => update),
+    checkForUpdate: vi.fn<Backend["checkForUpdate"]>(async () => {}),
+    installUpdate: vi.fn<Backend["installUpdate"]>(async () => {}),
+    dismissUpdate: vi.fn<Backend["dismissUpdate"]>(async () => {}),
     onWindowOpened: windowOpened.on,
     onSwitchResult: switchResult.on,
     onShortcutsChanged: shortcutsChanged.on,
+    onUpdateChanged: updateChanged.on,
   } satisfies Backend;
   return {
     backend,
     sendWindowOpened: () => windowOpened.send(),
     sendSwitchResult: switchResult.send,
     sendShortcutsChanged: shortcutsChanged.send,
+    /** 更新の状態を変え、窓に知らせる */
+    sendUpdate: (changed: Partial<UpdateState>) => {
+      update = { ...update, ...changed };
+      updateChanged.send(update);
+    },
     listenerCount: () =>
-      windowOpened.listeners.size + switchResult.listeners.size + shortcutsChanged.listeners.size,
+      windowOpened.listeners.size +
+      switchResult.listeners.size +
+      shortcutsChanged.listeners.size +
+      updateChanged.listeners.size,
   };
 }

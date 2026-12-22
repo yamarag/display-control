@@ -31,6 +31,16 @@ export interface SwitchResult {
   error: SwitchError | null;
 }
 
+export interface UpdateState {
+  currentVersion: string;
+  /** 今より新しい版。なければ null */
+  newVersion: string | null;
+  /** 「あとで」を押した。次の起動まで続く */
+  dismissed: boolean;
+  phase: "idle" | "checking" | "installing";
+  problem: "checkFailed" | "installFailed" | null;
+}
+
 /** Rust のコマンドとイベントの窓口。`on…` は、受け取るのをやめる関数を返す */
 export interface Backend {
   connectedMonitors(): Promise<MonitorInfo[]>;
@@ -42,9 +52,16 @@ export interface Backend {
   setShortcutsPaused(paused: boolean): Promise<void>;
   openSettings(): Promise<void>;
   hidePanel(): Promise<void>;
+  getUpdateState(): Promise<UpdateState>;
+  /** 確かめ終わると返る。結果は `onUpdateChanged` に届く */
+  checkForUpdate(): Promise<void>;
+  /** 入れ替えられたら、アプリが開き直る。失敗は `onUpdateChanged` に届く */
+  installUpdate(): Promise<void>;
+  dismissUpdate(): Promise<void>;
   onWindowOpened(cb: () => void): () => void;
   onSwitchResult(cb: (r: SwitchResult) => void): () => void;
   onShortcutsChanged(cb: (s: ShortcutState[]) => void): () => void;
+  onUpdateChanged(cb: (s: UpdateState) => void): () => void;
 }
 
 /**
@@ -70,7 +87,12 @@ export const tauriBackend: Backend = {
   setShortcutsPaused: (paused) => invoke("set_shortcuts_paused", { paused }),
   openSettings: () => invoke("open_settings"),
   hidePanel: () => invoke("hide_panel"),
+  getUpdateState: () => invoke("get_update_state"),
+  checkForUpdate: () => invoke("check_for_update"),
+  installUpdate: () => invoke("install_update"),
+  dismissUpdate: () => invoke("dismiss_update"),
   onWindowOpened: (cb) => subscribe<null>("window-opened", () => cb()),
   onSwitchResult: (cb) => subscribe("switch-result", cb),
   onShortcutsChanged: (cb) => subscribe("shortcuts-changed", cb),
+  onUpdateChanged: (cb) => subscribe("update-changed", cb),
 };

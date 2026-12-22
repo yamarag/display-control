@@ -16,5 +16,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "tests", ".claude/hooks"]
+  "include": ["vite.config.ts", "vitest.config.ts", "tests", "scripts", ".claude/hooks"]
 }

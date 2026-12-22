@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>更新の知らせ方の案（2026-12-22）</title>
+<!-- 設計書 2026-12-18-display-control-design.md の「更新の知らせ方」で見比べた案。A を選んだ -->
+<style>
+  body { font-family: "IBM Plex Sans JP", system-ui, sans-serif; margin: 2rem; background: #e4e6eb; color: #1f2430; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, 320px); gap: 2rem; }
+  h2 { font-size: 13px; }
+  .panel { background: #f8f9fb; border-radius: 12px; font-size: 15px; }
+  .list { padding: 8px; }
+  .row { display: flex; align-items: center; padding: 10px 12px; font-weight: 600; }
+  .row span, .foot span { flex: 1; }
+  kbd { font: 12px inherit; background: #ebecef; color: #5a6070; border-radius: 4px; padding: 1px 5px; }
+  .foot { display: flex; align-items: center; gap: 8px; margin: 0 8px; border-top: 1px solid #dfe1e6; padding: 8px 12px; font-size: 13px; color: #5a6070; min-height: 24px; }
+  .blue { color: #2f5bea; }
+  .button { background: #2f5bea; color: #fff; border-radius: 8px; padding: 4px 10px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #2f5bea; }
+  .bar { display: flex; justify-content: flex-end; align-items: center; gap: 4px; background: #f8f9fb; border-radius: 6px; padding: 6px 12px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="cards">
+  <section><h2>A. パネルのいちばん下に1行（選んだ案）</h2><div class="panel">
+    <div class="list"><div class="row"><span>USB-C</span><kbd>⌃⌥1</kbd></div><div class="row"><span>DisplayPort</span><kbd>⌃⌥2</kbd></div><div class="row"><span>HDMI 1</span><kbd>⌃⌥3</kbd></div><div class="row"><span>HDMI 2</span><kbd>⌃⌥4</kbd></div></div>
+    <div class="foot">ショートカットを設定…</div>
+    <div class="foot"><span>新しい版 0.2.0</span>あとで<b class="button">更新する</b></div></div></section>
+  <section><h2>B. 設定の行に目印だけ</h2><div class="panel">
+    <div class="list"><div class="row"><span>USB-C</span><kbd>⌃⌥1</kbd></div><div class="row"><span>DisplayPort</span><kbd>⌃⌥2</kbd></div><div class="row"><span>HDMI 1</span><kbd>⌃⌥3</kbd></div><div class="row"><span>HDMI 2</span><kbd>⌃⌥4</kbd></div></div>
+    <div class="foot"><span>ショートカットを設定…</span><i class="dot"></i><b class="blue">新しい版</b></div></div></section>
+  <section><h2>C. メニューバーのアイコンに印</h2><div class="bar">▭<i class="dot"></i> 12月22日 16:00</div></section>
+  <section><h2>設定の窓（どの案でも同じ）</h2><div class="panel">
+    <div class="list"><div class="row"><span>USB-C</span><kbd>⌃⌥1</kbd></div><div class="row"><span>DisplayPort</span><kbd>⌃⌥2</kbd></div></div>
+    <div class="foot"><span>バージョン 0.1.0</span><b class="blue">更新を確かめる</b></div></div></section>
+</div>
+</body>
+</html>
