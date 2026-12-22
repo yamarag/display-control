@@ -137,7 +137,7 @@ updateInfo(version: string, parts: Platforms[]): { version: string; platforms: P
 **Interfaces — Consumes:** Task 3 のコマンド。**Produces:** `release-tauri.yml` の入力値 `name`、`builds`（JSON の一覧。1件は `os`・`target`・`rust-targets`・`bundles`・`file`・`suffix`・`platforms`）、`publish`、`working-directory`、`tauri-directory`。Secrets は `TAURI_SIGNING_PRIVATE_KEY` と `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
 
 - [ ] **Step 1:** `release.yml`：`v*` のタグと、リリースの部品（2つのワークフローと `scripts/release/**`）を変えたブランチへのプッシュで動く。`publish` はタグのときだけ `true`
-- [ ] **Step 2:** `release-tauri.yml`：`check`（タグのコミットが main にあるかも見る）→ `build`（`publish` のときだけ `environment: release`。鍵が空なら止める。練習なら使い捨ての鍵を作る）→ `draft`（`publish` のときだけ。同じタグの下書きがあれば作り直し、公開済みなら止める）
+- [ ] **Step 2:** `release-tauri.yml`：`check`（タグのコミットが main にあるかも見る）→ `build`（`publish` のときだけ `environment: release`。鍵が空なら止める。練習なら使い捨ての鍵を作る）→ `collect`（`latest.json` を作る。読み取りだけ）→ `draft`（`publish` のときだけ動く。書き込みの権限はここだけ。同じタグの下書きがあれば作り直し、公開済みなら止める）
 - [ ] **Step 3:** 練習がプッシュで動いて通ることを確かめる。成果物をダウンロードし、`lipo -archs` が `x86_64 arm64`、`codesign --verify --deep --strict` が通る
 - [ ] **Step 4: コミット** `ci: draft a release from a version tag`
 

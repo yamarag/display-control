@@ -81,6 +81,10 @@ describe("署名", () => {
     ["鍵の番号が違う", { pubkey: makeKey("87654321").pubkey }],
     ["番号が同じで中身の違う鍵", { pubkey: makeKey().pubkey }],
     ["公開鍵が空", { pubkey: "" }],
+    // アプリは受け付けないので、このまま配ると、入れた人に更新を届けられなくなる
+    ["公開鍵の後ろに余計な文字がある", { pubkey: `${key.pubkey}\r` }],
+    ["公開鍵の途中に空白がある", { pubkey: `${key.pubkey.slice(0, 20)} ${key.pubkey.slice(20)}` }],
+    ["署名の後ろに余計な文字がある", { signature: `${good.signature}\n` }],
     ["別の版の署名", { version: "0.3.0" }],
     ["版のない署名", { signature: signFile(file, key, "timestamp:1700000000") }],
     ["署名が空", { signature: "" }],

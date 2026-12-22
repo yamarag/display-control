@@ -37,7 +37,13 @@ function isNewer(version: string, than: string) {
   return index >= 0 && a[index] > b[index];
 }
 
-const decode = (text: string) => Buffer.from(text, "base64");
+/** アプリと同じく、base64 でない文字が混ざっていれば受け付けない（Node はそのままだと読み飛ばす） */
+function decode(text: string): Buffer {
+  const bytes = Buffer.from(text, "base64");
+  if (bytes.toString("base64") !== text)
+    throw new Error("公開鍵か署名に、余計な文字が混ざっています");
+  return bytes;
+}
 
 /** Ed25519 の公開鍵そのもの（32バイト）を、Node が読める形にするための前置き */
 const SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
