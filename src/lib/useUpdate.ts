@@ -7,14 +7,23 @@ export function useUpdate(backend: Backend) {
   const [opened, setOpened] = useState<UpdateState | null>(null);
 
   useEffect(() => {
+    let changes = 0;
     const load = () => {
-      backend.getUpdateState().then((state) => {
-        setState(state);
-        setOpened(state);
+      const before = changes;
+      backend.getUpdateState().then((answer) => {
+        // 待っている間に変更が届いていれば、そちらが新しい
+        if (changes === before) setState(answer);
+        setOpened(answer);
       }, console.error);
     };
     load();
-    const unsubscribes = [backend.onUpdateChanged(setState), backend.onWindowOpened(load)];
+    const unsubscribes = [
+      backend.onUpdateChanged((changed) => {
+        changes += 1;
+        setState(changed);
+      }),
+      backend.onWindowOpened(load),
+    ];
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
   }, [backend]);
 

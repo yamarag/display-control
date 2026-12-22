@@ -72,3 +72,19 @@ it("更新している間はボタンを出さず、失敗したら伝えて、�
   fireEvent.click(button("もう一度"));
   expect(backend.installUpdate).toHaveBeenCalledOnce();
 });
+
+it("読み取りの答えを待つ間に状態が変わったら、遅れて届いた古い答えで戻さない", async () => {
+  const { backend, sendUpdate, sendWindowOpened } = await renderRow({
+    newVersion: "0.2.0",
+    phase: "installing",
+  });
+  const answer = deferred<UpdateState>();
+  const old = await backend.getUpdateState();
+  backend.getUpdateState.mockReturnValueOnce(answer.promise);
+  act(() => sendWindowOpened());
+  act(() => sendUpdate({ phase: "idle", problem: "installFailed" }));
+  await act(async () => answer.resolve(old));
+
+  expect(status()).toHaveTextContent("更新できませんでした");
+  expect(button("もう一度")).toBeInTheDocument();
+});
