@@ -523,14 +523,14 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
 - Consumes: `MonitorLink`、`switch_packet`、`identify`
 - Produces: `NvapiLink`。Windows の `platform_link()` で、`CombinedLink` の `ddc` に使う
 
-- [ ] **Step 1:** `ci.yml` の共通ワークフローを、shared-workflows の新しい版に全部そろえる。`rust` を Linux・Mac・Windows の3つで呼ぶ（入力値の名前はその版の README に合わせる）。プッシュして3つとも通るまで直す
-- [ ] **Step 2:** 構造体の形の落ちるテストを書く（64ビット）：`NvI2cInfoV3` は 64 バイトで `version` は `64 | 3 << 16`、`NvEdidV3` は 272 バイトで `version` は `272 | 3 << 16`。CI の Windows で落ちるのを確かめる
-- [ ] **Step 3:** `NvapiLink` を作る。探すとき（`connected`）は、`QueryDisplayConfig` で使っている画面を並べ、`DisplayConfigGetDeviceInfo` の製造元と型番の数字を機種の表と照らし合わせるだけにし、NVAPI を使わない（2026-12-22、持ち主が選んだ）。送るときは、先に同じ方法で1台だけ見つかることを確かめてから、確認用のスクリプトで動いた次の手順で送る
+- [x] **Step 1:** `ci.yml` の共通ワークフローを、shared-workflows の新しい版に全部そろえる。`rust` を Linux・Mac・Windows の3つで呼ぶ（入力値の名前はその版の README に合わせる）。プッシュして3つとも通るまで直す
+- [x] **Step 2:** 構造体の形の落ちるテストを書く（64ビット）：`NvI2cInfoV3` は 64 バイトで `version` は `64 | 3 << 16`、`NvEdidV3` は 272 バイトで `version` は `272 | 3 << 16`。CI の Windows で落ちるのを確かめる
+- [x] **Step 3:** `NvapiLink` を作る。探すとき（`connected`）は、`QueryDisplayConfig` で使っている画面を並べ、`DisplayConfigGetDeviceInfo` の製造元と型番の数字を機種の表と照らし合わせるだけにし、NVAPI を使わない（2026-12-22、持ち主が選んだ）。送るときは、先に同じ方法で1台だけ見つかることを確かめてから、確認用のスクリプトで動いた次の手順で送る
   1. `nvapi64.dll` を読み込み、`nvapi_QueryInterface` で関数を得る：`Initialize` `0x0150E828`、`EnumPhysicalGPUs` `0xE5AC921F`、`GPU_GetConnectedOutputs` `0x1730BFC9`、`GPU_GetEDID` `0x37D32E69`、`I2CWrite` `0xE812EB07`
   2. つながっている出力を1ビットずつ見て、EDID の先頭128バイトから `identify` で機種を見分ける
   3. `I2CWrite` を1回呼ぶ：`isDdcPort` 1、`devAddress` `0x6E`、`regAddress` は命令の1バイト目（送り元）で `regAddrSize` 1、`data` は残りの6バイト、`speed` `0xFFFF`、`speedKhz` 0、`isPortIdSet` 0
   4. DLL がない、または関数が得られないときは `Unsupported`。モニターがなければ `MonitorNotFound`、同じ機種が2台なら `SameModelTwice`。書き込みの失敗は `SendFailed`
-- [ ] **Step 4:** 全部のチェックと CI を通し、`feat: switch the monitor from Windows with NVAPI` でコミットする
+- [x] **Step 4:** 全部のチェックと CI を通し、`feat: switch the monitor from Windows with NVAPI` でコミットする
 
 ### Task 11: Windows の見た目
 
@@ -539,13 +539,13 @@ export function Panel({ backend, platform }: { backend: Backend; platform: Platf
 - Modify: `src/panel/Panel.tsx`、`src/styles.css`、`src/main.tsx`
 - Test: `src/panel/Panel.test.tsx`、`src/settings/Settings.test.tsx`
 
-- [ ] **Step 1:** パネルと設定のテストを、`platform` が `mac` と `windows` の両方で走るようにする（`describe.each`）。Windows では、設定への入り口が「設定」、ショートカットが `Ctrl+Alt+1` の形になることを足す。落ちるのを確かめる
-- [ ] **Step 2:** `DESIGN.md` の「Windows：有機 EL の黒」と見比べた案の C のとおりに作る。OS がライトでも黒のまま。2台以上のときは、弧を台数分の段にする。書体は `@fontsource/murecho`（300・500・700）で、使う OS の書体だけを読み込む
-- [ ] **Step 3:** 開発中だけ `?platform=windows` で見た目を替えられるようにし（`import.meta.env.DEV` のときだけ）、この Mac で画面の写しを撮って確かめる。文字と背景の明るさの比が 4.5:1 以上あることも確かめる
-- [ ] **Step 4:** 全部のチェックを通し、`feat: add the Windows look` でコミットする
+- [x] **Step 1:** パネルと設定のテストを、`platform` が `mac` と `windows` の両方で走るようにする（`describe.each`）。Windows では、設定への入り口が「設定」、ショートカットが `Ctrl+Alt+1` の形になることを足す。落ちるのを確かめる
+- [x] **Step 2:** `DESIGN.md` の「Windows：有機 EL の黒」と見比べた案の C のとおりに作る。OS がライトでも黒のまま。2台以上のときは、弧を台数分の段にする。書体は `@fontsource/murecho`（300・500・700）で、使う OS の書体だけを読み込む
+- [x] **Step 3:** 開発中だけ `?platform=windows` で見た目を替えられるようにし（`import.meta.env.DEV` のときだけ）、この Mac で画面の写しを撮って確かめる。文字と背景の明るさの比が 4.5:1 以上あることも確かめる
+- [x] **Step 4:** 全部のチェックを通し、`feat: add the Windows look` でコミットする
 
 ### Task 12: Windows の実機での確認と、第2部のプルリクエスト
 
-- [ ] **Step 1:** `ci.yml` に `windows-installer` のジョブを足す。手で動かしたとき（`github.event_name == 'workflow_dispatch'`）だけ、`windows-latest` で `bun run tauri build --bundles nsis` を行い、インストーラーを30日間の成果物として置く。権限は `contents: read` だけ、アクションは SHA で固定する。`ci.yml` は main にあり手で動かせるので、マージの前でも `gh workflow run ci.yml --ref <ブランチ>` で作れる。ダウンロードと入れ方（署名がないための警告の進め方も）を `README.md` に書く
-- [ ] **Step 2:** 持ち主にお願いする確認を、このリポジトリのイシューにする：入れ方、全部のボタン、Mac が映っているときの `Ctrl+Alt+2` での引き寄せ、連打、パネルの位置、見た目、自動起動、「終了」
+- [x] **Step 1:** `ci.yml` に `windows-installer` のジョブを足す。手で動かしたとき（`github.event_name == 'workflow_dispatch'`）だけ、`windows-latest` で `bun run tauri build --bundles nsis` を行い、インストーラーを30日間の成果物として置く。権限は `contents: read` だけ、アクションは SHA で固定する。`ci.yml` は main にあり手で動かせるので、マージの前でも `gh workflow run ci.yml --ref <ブランチ>` で作れる。ダウンロードと入れ方（署名がないための警告の進め方も）を `README.md` に書く
+- [x] **Step 2:** 持ち主にお願いする確認を、このリポジトリのイシューにする：入れ方、全部のボタン、Mac が映っているときの `Ctrl+Alt+2` での引き寄せ、連打、パネルの位置、見た目、自動起動、「終了」
 - [ ] **Step 3:** 結果を受けて直し、設計書に書く。`codex review --base main` を1回行い、最終レビューの後、Task 9 の Step 5 と同じ手順でプルリクエストを作る
