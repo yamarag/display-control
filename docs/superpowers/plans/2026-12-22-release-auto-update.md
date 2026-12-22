@@ -4,7 +4,7 @@
 
 **Goal:** `v0.1.0` の形のタグから Mac 版の下書きリリースを作り、公開した版へアプリの中から更新できるようにする。
 
-**Architecture:** 更新の状態は Rust（`updates.rs`）が1つだけ持ち、パネルと設定の窓はコマンドとイベントで受け取る。リリースは「確かめる」「OS ごとにビルド」「下書きを置く」の3つの仕事に分けた `workflow_call` のワークフローで作り、判断は `scripts/release/` のテストできる関数に置く。
+**Architecture:** 更新の状態は Rust（`updates.rs`）が1つだけ持ち、パネルと設定の窓はコマンドとイベントで受け取る。リリースは「確かめる」「OS ごとにビルド」「`latest.json` を作る」「下書きを置く」の4つの仕事に分けた `workflow_call` のワークフローで作り、判断は `scripts/release/` のテストできる関数に置く。
 
 **Tech Stack:** Tauri 2.13、`tauri-plugin-updater` 2系、React 19、TypeScript、Vitest、Bun、GitHub Actions
 
