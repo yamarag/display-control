@@ -48,7 +48,8 @@ pub static MODELS: &[Model] = &[Model {
     name: "45GX950A-B",
     method: Method::Ddc {
         manufacturer: [0x1E, 0x6D],
-        product_codes: &[0x9E9F],
+        // USB-C, DisplayPort. HDMI has not been read yet.
+        product_codes: &[0x9E9F, 0x9E9D],
         source: 0x50,
         code: 0xF4,
     },

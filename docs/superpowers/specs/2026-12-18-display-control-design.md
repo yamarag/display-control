@@ -114,6 +114,7 @@ Windows 11（NVIDIA、DisplayPort）から：
 | --- | --- |
 | 映っている DisplayPort から、USB-C（`0xD1`）へ | Mac に切り替わった |
 | 映っていない DisplayPort から、自分の方（`0xD0`）へ | Windows に戻った |
+| 型番の数字（2026-12-23、持ち主が PowerShell で読んだ） | 製造元 `GSM`、`0x9E9D`。USB-C の `0x9E9F` と違う |
 
 送り方は、NVAPI の `NvAPI_I2CWrite`（`NV_I2C_INFO_V3`、DDC の口、機器の番号 `0x6E`、レジスターの番号として送り元の `0x50`）。送る先は、`NvAPI_GPU_GetConnectedOutputs` で得た出力のうち、`NvAPI_GPU_GetEDID` の製造元が `GSM` のものにした。
 
@@ -220,7 +221,7 @@ Windows 11（NVIDIA、DisplayPort）から：
 | 項目 | 45GX950A-B | EV2785（[#5](https://github.com/yamarag/display-control/issues/5) で確かめてから入れる） |
 | --- | --- | --- |
 | 送り方 | 映像の線（DDC/CI） | USB（EIZO 独自の HID） |
-| 見分け方 | EDID の製造元 `GSM` と、型番の数字 `0x9E9F`（USB-C で確認）。DisplayPort の数字は #4 で確かめる。HDMI は `0x9E9E` という報告があり、つないだときに確かめる | USB の製造元 `0x056D` と、製品の番号 `0x4036` |
+| 見分け方 | EDID の製造元 `GSM` と、型番の数字 `0x9E9F`（USB-C。Mac で確認）と `0x9E9D`（DisplayPort。2026-12-23 に Windows で確認）。HDMI は `0x9E9E` という報告があり、つないだときに確かめる | USB の製造元 `0x056D` と、製品の番号 `0x4036` |
 | 命令 | 送り元 `0x50`、番号 `0xF4`（標準の命令なら、送り元 `0x51`、番号 `0x60`） | 入力の項目 `0x48` |
 | 入力 | USB-C `0xD1`、DisplayPort `0xD0`、HDMI 1 `0x90`、HDMI 2 `0x91` | USB-C `0x0301`、DisplayPort `0x0300`、HDMI 1 `0x0400`、HDMI 2 `0x0401` |
 

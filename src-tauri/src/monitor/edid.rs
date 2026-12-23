@@ -87,6 +87,15 @@ mod tests {
     }
 
     #[test]
+    fn the_45gx950a_is_found_on_every_port_it_was_read_on() {
+        // The number depends on the port: USB-C, then DisplayPort.
+        for product in [0x9E9F, 0x9E9D] {
+            let model = identify(crate::monitor::MODELS, &sample_edid([0x1E, 0x6D], product));
+            assert_eq!(model.map(|m| m.id), Some("45gx950a"), "{product:04X}");
+        }
+    }
+
+    #[test]
     fn identifies_models_by_product_code() {
         assert_eq!(id_of([0x1E, 0x6D], 0x9E9F), Some("first"));
         assert_eq!(id_of([0x1E, 0x6D], 0x9E9E), Some("first"));
