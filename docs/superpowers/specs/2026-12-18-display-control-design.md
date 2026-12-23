@@ -137,13 +137,30 @@ Windows 11（NVIDIA、DisplayPort）から：
 
 固まった原因は、証明できてはいない。ケーブルを抜くと、この Mac は数秒後に使うグラフィックスを AMD から Intel に切り替える。固まったときは、その途中でパネルを開き、すべての I2C の口に問い合わせていた。直した後の確認では、抜いてから10秒ほど待って開いた。切り替えの途中に開く場合は試していない。
 
+#### 作ったアプリでの確認（2026-12-23、Windows 11 と 45GX950A-B）
+
+DisplayPort でつないだ Windows に、CI で作ったインストーラーで入れ、持ち主が操作して確かめた（[#9](https://github.com/yamarag/display-control/issues/9)）。
+
+| 確かめたこと | 結果 |
+| --- | --- |
+| モニターが見つかるか | 最初は見つけられない作りだった（DisplayPort の型番の数字が USB-C と違うため）。数字を足した後は、4つの端子が並んだ |
+| 切り替えと引き寄せ | パネルの USB-C で Mac に切り替わり、`Ctrl+Alt+2` で Windows に戻った |
+| 連打と押しっぱなし、HDMI 1・HDMI 2 のボタン、ショートカットの変更 | 問題なし |
+| 見た目、パネルの位置、閉じた後の文字入力、設定の窓 | 問題なし |
+| モニターの電源を切って入れ直した直後 | `Ctrl+Alt+2` もパネルも使えた |
+| 自動起動と終了 | 問題なし |
+
+最初にインストーラーを開いたとき、PC が一度落ちた。アプリのファイルが入る前で、もう一度開いたら入った。原因は分かっていない。
+
+ケーブルの抜き差しと、Windows を USB-C でつないだときの動きは確かめていない。ふだんは行わないので、USB-C でつなぐときにまとめて確かめる（[#16](https://github.com/yamarag/display-control/issues/16)）。
+
 まだ確かめていないこと（どれも、つないだときや使う中で確かめる。実装は止めない）：
 
 1. **45GX950B-B**：EDID の中身と、同じ命令で切り替えと引き寄せができるか（[#4](https://github.com/yamarag/display-control/issues/4)）。**機種の表に入れる前に確かめる**
 2. **EIZO EV2785**：上の命令で切り替えと引き寄せができるか、ほかの入力が映っている間も USB がつながったままか（[#5](https://github.com/yamarag/display-control/issues/5)）。**機種の表に入れる前に確かめる**
 3. **43UD79T-B**：効く命令と、6つの入力の番号（[#6](https://github.com/yamarag/display-control/issues/6)）。**機種の表に入れる前に確かめる**
 4. M4 の Mac mini（HDMI）からの切り替えと引き寄せ（[#3](https://github.com/yamarag/display-control/issues/3)）。本体の HDMI 端子から DDC を送れない Mac として [MonitorControl の説明](https://github.com/MonitorControl/MonitorControl#readme)が挙げるのは、2018年の Intel の Mac mini、M1 の全機種、標準の M2 の Mac mini で、M4 は入っていない。M4 の Mac mini の HDMI で LG 独自の命令を送れたという報告は見つかっていない。送れなければ、Mac mini の USB-C 端子から変換して HDMI につなぐ方法を試す
-5. 45GX950A-B の HDMI 2（`0x91`）。この機種での報告の値で、ほかの3つは報告どおりだった
+5. 45GX950A-B の HDMI 2（`0x91`）に機器をつないで、映るか。この機種での報告の値で、ほかの3つは報告どおりだった。ボタンを押し、その後に引き寄せられることは確かめた
 6. 映っている PC が眠って、モニターが待機に入っているときに、命令が届くか
 
 ## 検討した作り方

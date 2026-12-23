@@ -11,16 +11,16 @@
 
 | モニター                | 状態                                                                                                                                 |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| LG UltraGear 45GX950A-B | 使える（HDMI 2 だけは実機で確かめていない）                                                                                          |
+| LG UltraGear 45GX950A-B | 使える（HDMI 2 は、機器をつないで映るところまでは確かめていない）                                                                    |
 | LG UltraGear 45GX950B-B | これから確かめて足す（[#4](https://github.com/yamarag/display-control/issues/4)）                                                    |
 | EIZO FlexScan EV2785    | これから確かめて足す（[#5](https://github.com/yamarag/display-control/issues/5)）。モニターの USB-C につないだ PC からだけ切り替える |
 | LG 43UD79T-B            | これから確かめて足す（[#6](https://github.com/yamarag/display-control/issues/6)）                                                    |
 
-| PC                   | 状態                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------- |
-| Intel の Mac         | 使える                                                                                |
-| Windows 11（NVIDIA） | 実機で確かめているところ。モニターを NVIDIA のグラフィックスボードにつないだときだけ  |
-| Apple シリコンの Mac | 送り方を確かめてから足す（[#3](https://github.com/yamarag/display-control/issues/3)） |
+| PC                   | 状態                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intel の Mac         | 使える                                                                                                                                                                        |
+| Windows 11（NVIDIA） | 使える（DisplayPort で確かめた。USB-C は [#16](https://github.com/yamarag/display-control/issues/16) で確かめる）。モニターを NVIDIA のグラフィックスボードにつないだときだけ |
+| Apple シリコンの Mac | 送り方を確かめてから足す（[#3](https://github.com/yamarag/display-control/issues/3)）                                                                                         |
 
 ## 使い方
 
