@@ -149,7 +149,9 @@ jobs:
             CONFIG="$RUNNER_TEMP/rehearsal.json"
           fi
           # A rehearsal reads the key the same way, so that it fails where a release would.
-          pubkey=$(jq -r '.plugins.updater.pubkey // ""' "$CONFIG")
+          # jq ends lines with CRLF on Windows. Git Bash drops the CR, but do not depend on it: with
+          # one in the key, the app would ship and never accept an update.
+          pubkey=$(jq -r '.plugins.updater.pubkey // ""' "$CONFIG" | tr -d '\r')
           if [ -z "$pubkey" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
             echo "::error::The public key in $CONFIG or a secret of the release environment is missing."
             exit 1
