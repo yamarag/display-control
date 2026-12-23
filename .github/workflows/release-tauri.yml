@@ -139,19 +139,20 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          if [ "$PUBLISH" = true ]; then
-            pubkey=$(jq -r '.plugins.updater.pubkey // ""' "$CONFIG")
-            if [ -z "$pubkey" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
-              echo "::error::The public key in $CONFIG or a secret of the release environment is missing."
-              exit 1
-            fi
-          else
+          if [ "$PUBLISH" != true ]; then
             key="$RUNNER_TEMP/rehearsal.key"
             export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=rehearsal
             bun run tauri signer generate --ci -p "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" -w "$key" > /dev/null
             TAURI_SIGNING_PRIVATE_KEY=$(cat "$key")
             export TAURI_SIGNING_PRIVATE_KEY
-            pubkey=$(cat "$key.pub")
+            jq --arg pubkey "$(cat "$key.pub")" '.plugins.updater.pubkey = $pubkey' "$CONFIG" > "$RUNNER_TEMP/rehearsal.json"
+            CONFIG="$RUNNER_TEMP/rehearsal.json"
+          fi
+          # A rehearsal reads the key the same way, so that it fails where a release would.
+          pubkey=$(jq -r '.plugins.updater.pubkey // ""' "$CONFIG")
+          if [ -z "$pubkey" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
+            echo "::error::The public key in $CONFIG or a secret of the release environment is missing."
+            exit 1
           fi
           config=$(jq -nc --arg pubkey "$pubkey" '{ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: $pubkey } } }')
           bun run tauri build --ci --target "$TARGET" --bundles "$BUNDLES" --config "$config"

@@ -33,8 +33,6 @@ export interface SwitchResult {
 
 export interface UpdateState {
   currentVersion: string;
-  /** この OS に更新を配っている。false なら、確かめることもない */
-  delivered: boolean;
   /** 今より新しい版。なければ null */
   newVersion: string | null;
   /** 「あとで」を押した。次の起動まで続く */
