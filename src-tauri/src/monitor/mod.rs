@@ -6,13 +6,15 @@ pub mod eizo_usb;
 #[cfg(target_os = "macos")]
 pub mod mac_framebuffer;
 pub mod models;
+pub mod nvapi;
 pub mod packet;
+pub mod windows_displays;
 
 use serde::Serialize;
 
 pub use edid::identify;
 pub use models::{Connector, MODELS, Method, Model, ModelInput, MonitorInfo, Target};
-pub use packet::switch_packet;
+pub use packet::{packet_for, switch_packet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -45,6 +47,9 @@ fn ddc_link() -> Box<dyn MonitorLink> {
     if cfg!(target_arch = "x86_64") {
         return Box::new(mac_framebuffer::MacFramebufferLink);
     }
+    #[cfg(target_os = "windows")]
+    return Box::new(nvapi::NvapiLink::default());
+    #[cfg(not(target_os = "windows"))]
     Box::new(UnsupportedLink)
 }
 
@@ -94,8 +99,10 @@ pub(crate) fn only_one<T>(items: Vec<T>, is_target: impl Fn(&T) -> bool) -> Resu
 }
 
 /// Used where switching is not supported yet.
+#[cfg(any(test, not(target_os = "windows")))]
 struct UnsupportedLink;
 
+#[cfg(any(test, not(target_os = "windows")))]
 impl MonitorLink for UnsupportedLink {
     fn connected(&self) -> Result<Vec<&'static Model>, SwitchError> {
         Err(SwitchError::Unsupported)

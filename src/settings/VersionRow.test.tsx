@@ -21,6 +21,13 @@ it("今の版の番号を出し、確かめる前は結果を出さない", asyn
   expect(status()).toBeEmptyDOMElement();
 });
 
+it("更新を配っていない OS では、版の番号だけを出す", async () => {
+  await renderRow({ delivered: false });
+  expect(screen.getByText("バージョン 0.1.0")).toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(status()).toBeEmptyDOMElement();
+});
+
 it("確かめて新しい版がなければ、最新だと伝える。開き直すと消える", async () => {
   const { backend, sendUpdate, sendWindowOpened } = await renderRow();
   const answer = deferred<void>();

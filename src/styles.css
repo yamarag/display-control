@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "@fontsource/ibm-plex-sans-jp/400.css";
 @import "@fontsource/ibm-plex-sans-jp/600.css";
+@import "@fontsource/murecho/300.css";
+@import "@fontsource/murecho/500.css";
+@import "@fontsource/murecho/700.css";
+/* 使う書体は --font で決まり、使わない OS の書体のファイルは読み込まれない */
 
 /* マウスを乗せた行と、送れた合図で光っている行は、同じ塗りにする */
 @custom-variant filled (&:is(:hover, [data-lit]));
@@ -8,18 +12,26 @@
 /* 名前だけを決める。値は、下の data-platform ごとの節に書く（決まりは DESIGN.md） */
 @theme inline {
   --font-sans: var(--font);
+  --font-weight-semibold: var(--strong);
 
   --color-panel: var(--panel);
   --color-window: var(--window);
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-symbol: var(--symbol);
+  --color-action: var(--action);
   --color-line: var(--line);
   --color-key: var(--key);
   --color-key-filled: var(--key-filled);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-focus: var(--focus);
+  /* Windows のパネルだけで使う */
+  --color-edge: var(--edge);
+  --color-curve: var(--curve);
+  --color-bar: var(--bar);
+  --color-glow-from: var(--glow-from);
+  --color-glow-to: var(--glow-to);
 
   --radius-panel: var(--panel-radius);
   --radius-row: var(--row-radius);
@@ -43,6 +55,7 @@
   color-scheme: light dark;
 
   --font: "IBM Plex Sans JP", sans-serif;
+  --strong: 600;
   --panel-radius: 12px;
   --row-radius: 8px;
 
@@ -51,6 +64,7 @@
   --text: #1f2430;
   --muted: #5a6070;
   --symbol: #2f5bea;
+  --action: #2f5bea;
   --line: rgb(31 36 48 / 0.1);
   --key: rgb(31 36 48 / 0.06);
   --key-filled: rgb(0 0 0 / 0.16);
@@ -70,10 +84,44 @@
     --text: #e9ecf3;
     --muted: #b0b7c6;
     --symbol: #8fa8ff;
+    --action: #8fa8ff;
     --line: rgb(233 236 243 / 0.12);
     --key: rgb(233 236 243 / 0.06);
     --accent: #3c69f0;
     --focus: #8fa8ff;
     --glow: rgb(143 168 255 / 0.45);
   }
+}
+
+/* Windows：有機 EL の黒。OS がライトでも、いつも黒 */
+[data-platform="windows"] {
+  color-scheme: dark;
+  font-weight: 500;
+
+  --font: "Murecho", sans-serif;
+  --strong: 700;
+  --panel-radius: 18px;
+  --row-radius: 8px;
+
+  --panel: #000000;
+  --window: #000000;
+  --text: #f2f2f2;
+  --muted: #9a9aa3;
+  --symbol: #6e6e76;
+  --action: #f2f2f2;
+  --line: #26262b;
+  --key: #141417;
+  --key-filled: #141417;
+  --accent: #3a3a42;
+  --on-accent: #ffffff;
+  --focus: #f2f2f2;
+
+  --edge: #1c1c1f;
+  --curve: #2a2a30;
+  --bar: #26262b;
+  --glow-from: #7b6cff;
+  --glow-to: #38d6ff;
+
+  --lit: 0 0 14px #5aa8ff;
+  --lit-start: 0 0 22px 3px #5aa8ff;
 }

@@ -1,6 +1,6 @@
 # display-control
 
-外部モニターの入力（USB-C・DisplayPort・HDMI）を、モニターのボタンを使わずに PC から切り替えるアプリ。メニューバーに常駐し、パネルのボタンかショートカットで切り替える。別の PC が映っているモニターも、自分の方へ切り替えられる。今使えるのは Intel の Mac だけで、Windows などはこれから足す。
+外部モニターの入力（USB-C・DisplayPort・HDMI）を、モニターのボタンを使わずに PC から切り替えるアプリ。メニューバーに常駐し、パネルのボタンかショートカットで切り替える。別の PC が映っているモニターも、自分の方へ切り替えられる。Intel の Mac と、NVIDIA のグラフィックスを使う Windows 11 で動く。
 
 - 設計書：`docs/superpowers/specs/`（中身の正本）
 - 実装計画：`docs/superpowers/plans/`
@@ -11,27 +11,27 @@
 
 | モニター                | 状態                                                                                                                                 |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| LG UltraGear 45GX950A-B | 使える（HDMI 2 だけは実機で確かめていない）                                                                                          |
+| LG UltraGear 45GX950A-B | 使える（HDMI 2 は、機器をつないで映るところまでは確かめていない）                                                                    |
 | LG UltraGear 45GX950B-B | これから確かめて足す（[#4](https://github.com/yamarag/display-control/issues/4)）                                                    |
 | EIZO FlexScan EV2785    | これから確かめて足す（[#5](https://github.com/yamarag/display-control/issues/5)）。モニターの USB-C につないだ PC からだけ切り替える |
 | LG 43UD79T-B            | これから確かめて足す（[#6](https://github.com/yamarag/display-control/issues/6)）                                                    |
 
-| PC                   | 状態                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------- |
-| Intel の Mac         | 使える                                                                                |
-| Windows 11（NVIDIA） | これから作る                                                                          |
-| Apple シリコンの Mac | 送り方を確かめてから足す（[#3](https://github.com/yamarag/display-control/issues/3)） |
+| PC                   | 状態                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intel の Mac         | 使える                                                                                                                                                                        |
+| Windows 11（NVIDIA） | 使える（DisplayPort で確かめた。USB-C は [#16](https://github.com/yamarag/display-control/issues/16) で確かめる）。モニターを NVIDIA のグラフィックスボードにつないだときだけ |
+| Apple シリコンの Mac | 送り方を確かめてから足す（[#3](https://github.com/yamarag/display-control/issues/3)）                                                                                         |
 
 ## 使い方
 
 - メニューバーのアイコンを押すと、つながっているモニターの入力がボタンで並ぶ。押すと、その入力に切り替える命令を送る。送れたら、そのボタンが光る
-- ショートカットは、最初は上の入力から順に `⌃⌥1`、`⌃⌥2`、…。パネルの「ショートカットを設定…」で変えられる
+- ショートカットは、最初は表の順に `⌃⌥1`、`⌃⌥2`、…（Windows は `Ctrl+Alt+1`、`Ctrl+Alt+2`、…）。パネルの「ショートカットを設定…」（Windows は「設定」）で変えられる
 - 違う機種には同じショートカットを使える。押したときに、つながっている方のモニターに送る
 - ほかのアプリが同じショートカットを使っていても、Mac では分からず、押すと両方が反応する。そのときは、どちらかを別のキーに変える
 - 今どの入力が映っているかは表示しない。モニターから正しく読み取れないため
 - アイコンを右クリックして「終了」で終わる
 
-インストールしたアプリは、最初の起動でログイン時の自動起動を登録する。止めるときは、システム設定の「ログイン項目」で外す。
+インストールしたアプリは、最初の起動でログイン時の自動起動を登録する。止めるときは、Mac はシステム設定の「ログイン項目」、Windows は設定の「アプリ」→「スタートアップ」で外す。
 
 ## Intel の Mac に入れる
 
@@ -49,6 +49,8 @@ bun run tauri build --bundles app
 
 ## 更新
 
+Windows 版はまだリリースしていないので、次の仕組みは Mac だけで動く。Windows では、設定の窓に今の版の番号だけが出る。
+
 起動の少し後と、その後は1日に1回、新しい版があるかを GitHub に確かめる。あれば、パネルのいちばん下に「新しい版」の行が出る。
 
 - 「更新する」を押すと、ダウンロードして入れ替え、アプリが開き直る。押すまでは何も入れない
@@ -56,21 +58,36 @@ bun run tauri build --bundles app
 - 設定の窓のいちばん下で、今の版の番号を見たり、「更新を確かめる」を押してすぐに確かめたりできる
 - 標準ユーザーの Mac など、入れ替えに管理者の許可が要るときは、パスワードの入力を求められる。その画面を閉じるまで、入力の切り替えは使えない見込み
 
+## Windows に入れる
+
+インストーラーは CI で作る。GitHub の Actions の画面で「CI」を手で動かすか（Run workflow）、次を実行する。
+
+```bash
+gh workflow run ci.yml --ref main
+```
+
+1. 終わった回のページを開き、下の「Artifacts」から `windows-installer` をダウンロードする（GitHub へのログインが要る。30日で消える）
+2. zip を展開し、中の `.exe` を開く
+3. 署名がないので「Windows によって PC が保護されました」と出る。「詳細情報」→「実行」で進める
+4. 入れ終わったら開く。アイコンはタスクトレイに出る。見えないときは「∧」の中にあるので、タスクバーへドラッグしておく
+
+新しい版は、同じ手順で上書きして入れる。消すときは、設定の「アプリ」→「インストールされているアプリ」から。
+
 ## リポジトリの中身
 
-| 場所                            | 中身                                                                                                                                                |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLAUDE.md`、`AGENTS.md`        | AIエージェントへの指示と、Codex（自動レビュー）が読むレビューの観点                                                                                 |
-| `DESIGN.md`                     | デザインの決め方と、このアプリの決まり。画面を作るときに読む                                                                                        |
-| `.claude/`                      | Claude Code の設定とフック（秘密情報のファイルとロックファイルの編集、`bun test` を止める。編集後に Prettier で整える）                             |
-| `.githooks/`、`scripts/`        | コミットの前に gitleaks で秘密情報を調べる git のフック（`bun install` で登録）、worktree の準備（`setup-worktree.sh`）                             |
-| `src/`                          | 画面（React・TypeScript・Vite・Tailwind）。窓は `panel` と `settings` の2つで、`App` が窓の名前に合う画面を出す。画面のテストは隣の `*.test.tsx`    |
-| `src-tauri/`                    | Tauri 2 の Rust 側（クレート `display-control`、ライブラリ `display_control_lib`）。窓・アイコン・権限の設定は `tauri.conf.json` と `capabilities/` |
-| `tests/scripts/`                | フックとスクリプトのテスト                                                                                                                          |
-| `.github/workflows/ci.yml`      | [shared-workflows](https://github.com/yamarag/shared-workflows) の `web`・`secrets`・`rust` を呼ぶ。ほかのジョブは技術を足したら有効にする          |
-| `scripts/release/`              | リリースのワークフローが使うスクリプト（版の番号とタグ、署名の確かめ、更新情報 `latest.json` の作成）                                               |
-| `.github/workflows/release.yml` | タグからリリースの下書きを作る。中身は、ほかのアプリでも使える形の `release-tauri.yml`                                                              |
-| `.github/dependabot.yml`        | GitHub Actions（shared-workflows のバージョンを含む）を月1回更新する                                                                                |
+| 場所                            | 中身                                                                                                                                                                                                             |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE.md`、`AGENTS.md`        | AIエージェントへの指示と、Codex（自動レビュー）が読むレビューの観点                                                                                                                                              |
+| `DESIGN.md`                     | デザインの決め方と、このアプリの決まり。画面を作るときに読む                                                                                                                                                     |
+| `.claude/`                      | Claude Code の設定とフック（秘密情報のファイルとロックファイルの編集、`bun test` を止める。編集後に Prettier で整える）                                                                                          |
+| `.githooks/`、`scripts/`        | コミットの前に gitleaks で秘密情報を調べる git のフック（`bun install` で登録）、worktree の準備（`setup-worktree.sh`）                                                                                          |
+| `src/`                          | 画面（React・TypeScript・Vite・Tailwind）。窓は `panel` と `settings` の2つで、`App` が窓の名前に合う画面を出す。画面のテストは隣の `*.test.tsx`                                                                 |
+| `src-tauri/`                    | Tauri 2 の Rust 側（クレート `display-control`、ライブラリ `display_control_lib`）。窓・アイコン・権限の設定は `tauri.conf.json` と `capabilities/`                                                              |
+| `tests/scripts/`                | フックとスクリプトのテスト                                                                                                                                                                                       |
+| `.github/workflows/ci.yml`      | [shared-workflows](https://github.com/yamarag/shared-workflows) の `web`・`secrets`・`rust`（Linux・Mac・Windows）を呼ぶ。手で動かすと、Windows 用のインストーラーも作る。ほかのジョブは技術を足したら有効にする |
+| `scripts/release/`              | リリースのワークフローが使うスクリプト（版の番号とタグ、署名の確かめ、更新情報 `latest.json` の作成）                                                                                                            |
+| `.github/workflows/release.yml` | タグからリリースの下書きを作る。中身は、ほかのアプリでも使える形の `release-tauri.yml`                                                                                                                           |
+| `.github/dependabot.yml`        | GitHub Actions（shared-workflows のバージョンを含む）を月1回更新する                                                                                                                                             |
 
 技術を足したら、この表に足す。
 

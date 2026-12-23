@@ -114,6 +114,7 @@ Windows 11（NVIDIA、DisplayPort）から：
 | --- | --- |
 | 映っている DisplayPort から、USB-C（`0xD1`）へ | Mac に切り替わった |
 | 映っていない DisplayPort から、自分の方（`0xD0`）へ | Windows に戻った |
+| 型番の数字（2026-12-23、持ち主が PowerShell で読んだ） | 製造元 `GSM`、`0x9E9D`。USB-C の `0x9E9F` と違う |
 
 送り方は、NVAPI の `NvAPI_I2CWrite`（`NV_I2C_INFO_V3`、DDC の口、機器の番号 `0x6E`、レジスターの番号として送り元の `0x50`）。送る先は、`NvAPI_GPU_GetConnectedOutputs` で得た出力のうち、`NvAPI_GPU_GetEDID` の製造元が `GSM` のものにした。
 
@@ -136,13 +137,30 @@ Windows 11（NVIDIA、DisplayPort）から：
 
 固まった原因は、証明できてはいない。ケーブルを抜くと、この Mac は数秒後に使うグラフィックスを AMD から Intel に切り替える。固まったときは、その途中でパネルを開き、すべての I2C の口に問い合わせていた。直した後の確認では、抜いてから10秒ほど待って開いた。切り替えの途中に開く場合は試していない。
 
+#### 作ったアプリでの確認（2026-12-23、Windows 11 と 45GX950A-B）
+
+DisplayPort でつないだ Windows に、CI で作ったインストーラーで入れ、持ち主が操作して確かめた（[#9](https://github.com/yamarag/display-control/issues/9)）。
+
+| 確かめたこと | 結果 |
+| --- | --- |
+| モニターが見つかるか | 最初は見つけられない作りだった（DisplayPort の型番の数字が USB-C と違うため）。数字を足した後は、4つの端子が並んだ |
+| 切り替えと引き寄せ | パネルの USB-C で Mac に切り替わり、`Ctrl+Alt+2` で Windows に戻った |
+| 連打と押しっぱなし、HDMI 1・HDMI 2 のボタン、ショートカットの変更 | 問題なし |
+| 見た目、パネルの位置、閉じた後の文字入力、設定の窓 | 問題なし |
+| モニターの電源を切って入れ直した直後 | `Ctrl+Alt+2` もパネルも使えた |
+| 自動起動と終了 | 問題なし |
+
+最初にインストーラーを開いたとき、PC が一度落ちた。アプリのファイルが入る前で、もう一度開いたら入った。原因は分かっていない。
+
+ケーブルの抜き差しと、Windows を USB-C でつないだときの動きは確かめていない。ふだんは行わないので、USB-C でつなぐときにまとめて確かめる（[#16](https://github.com/yamarag/display-control/issues/16)）。
+
 まだ確かめていないこと（どれも、つないだときや使う中で確かめる。実装は止めない）：
 
 1. **45GX950B-B**：EDID の中身と、同じ命令で切り替えと引き寄せができるか（[#4](https://github.com/yamarag/display-control/issues/4)）。**機種の表に入れる前に確かめる**
 2. **EIZO EV2785**：上の命令で切り替えと引き寄せができるか、ほかの入力が映っている間も USB がつながったままか（[#5](https://github.com/yamarag/display-control/issues/5)）。**機種の表に入れる前に確かめる**
 3. **43UD79T-B**：効く命令と、6つの入力の番号（[#6](https://github.com/yamarag/display-control/issues/6)）。**機種の表に入れる前に確かめる**
 4. M4 の Mac mini（HDMI）からの切り替えと引き寄せ（[#3](https://github.com/yamarag/display-control/issues/3)）。本体の HDMI 端子から DDC を送れない Mac として [MonitorControl の説明](https://github.com/MonitorControl/MonitorControl#readme)が挙げるのは、2018年の Intel の Mac mini、M1 の全機種、標準の M2 の Mac mini で、M4 は入っていない。M4 の Mac mini の HDMI で LG 独自の命令を送れたという報告は見つかっていない。送れなければ、Mac mini の USB-C 端子から変換して HDMI につなぐ方法を試す
-5. 45GX950A-B の HDMI 2（`0x91`）。この機種での報告の値で、ほかの3つは報告どおりだった
+5. 45GX950A-B の HDMI 2（`0x91`）に機器をつないで、映るか。この機種での報告の値で、ほかの3つは報告どおりだった。ボタンを押し、その後に引き寄せられることは確かめた
 6. 映っている PC が眠って、モニターが待機に入っているときに、命令が届くか
 
 ## 検討した作り方
@@ -220,7 +238,7 @@ Windows 11（NVIDIA、DisplayPort）から：
 | 項目 | 45GX950A-B | EV2785（[#5](https://github.com/yamarag/display-control/issues/5) で確かめてから入れる） |
 | --- | --- | --- |
 | 送り方 | 映像の線（DDC/CI） | USB（EIZO 独自の HID） |
-| 見分け方 | EDID の製造元 `GSM` と、型番の数字 `0x9E9F`（USB-C で確認）。DisplayPort の数字は #4 で確かめる。HDMI は `0x9E9E` という報告があり、つないだときに確かめる | USB の製造元 `0x056D` と、製品の番号 `0x4036` |
+| 見分け方 | EDID の製造元 `GSM` と、型番の数字 `0x9E9F`（USB-C。Mac で確認）と `0x9E9D`（DisplayPort。2026-12-23 に Windows で確認）。HDMI は `0x9E9E` という報告があり、つないだときに確かめる | USB の製造元 `0x056D` と、製品の番号 `0x4036` |
 | 命令 | 送り元 `0x50`、番号 `0xF4`（標準の命令なら、送り元 `0x51`、番号 `0x60`） | 入力の項目 `0x48` |
 | 入力 | USB-C `0xD1`、DisplayPort `0xD0`、HDMI 1 `0x90`、HDMI 2 `0x91` | USB-C `0x0301`、DisplayPort `0x0300`、HDMI 1 `0x0400`、HDMI 2 `0x0401` |
 
@@ -284,7 +302,7 @@ Windows 11（NVIDIA、DisplayPort）から：
 - 違う機種には、同じ組み合わせを使える。押したときに、つながっている方へ送る。同じ機種の中では、2つの入力に同じ組み合わせを使えない
 - 同じ組み合わせを使う機種が2台同時につながっているときは、どちらか決められないので送らない。設定の画面で、重なっていることを伝える
 - 登録できないときは「登録できません。ほかのアプリが使っているか、使えないキーです」と伝える
-- Mac では、ほかのアプリが同じ組み合わせを使っていても登録でき、押すと両方が反応する（Mac の仕組みが重なりを知らせないため）。重なりを調べる仕組みは作らず、README で伝える（2026-12-20、持ち主が選んだ）。Windows では、重なると登録できない見込みで、Windows に対応するときに確かめる
+- Mac では、ほかのアプリが同じ組み合わせを使っていても登録でき、押すと両方が反応する（Mac の仕組みが重なりを知らせないため）。重なりを調べる仕組みは作らず、README で伝える（2026-12-20、持ち主が選んだ）。Windows では、重なると登録できない見込みで、実機ではまだ確かめていない（[#17](https://github.com/yamarag/display-control/issues/17)）
 - **版**：窓のいちばん下に、今の版の番号と「更新を確かめる」を置く（下の「リリースと自動更新」）
 
 ### エラーと案内
@@ -312,7 +330,7 @@ Windows 11（NVIDIA、DisplayPort）から：
 - **モニターとのやりとり（Rust）**：送るバイト列を作る部分は共通にし、送る部分を OS ごとに分ける
   - Intel の Mac：IOFramebuffer の I2C。I2C は、表にあるモニターへ命令を送るときだけ使う。モニターを探すときは、Mac が持っている EDID の写し（IORegistry）を読むだけにし、装置には触らない。2026-12-20 に、ケーブルを抜いた直後に全部の I2C の口へ問い合わせ、グラフィックスの切り替え中だった Mac が固まったと見られるため
   - Apple シリコンの Mac：IOAVService（Apple の非公開の仕組み。m1ddc などと同じ）
-  - Windows：NVAPI（NVIDIA のドライバーに入っている `nvapi64.dll`）
+  - Windows：NVAPI（NVIDIA のドライバーに入っている `nvapi64.dll`）。NVAPI は、表にあるモニターへ命令を送るときだけ使う。モニターを探すときは、Windows の画面構成の情報（`QueryDisplayConfig` と `DisplayConfigGetDeviceInfo`）から製造元と型番の数字を読むだけにし、GPU のドライバーには直接問い合わせない（2026-12-22、持ち主が選んだ）。この情報の読み取りが装置に触らないとは、Microsoft の資料に書かれていないので、抜き差しの直後に固まらないかを実機で確かめる。Windows で使う設定になっていない画面は見つからない
   - EIZO：USB HID。Mac と Windows で同じ部品（`hidapi`）を使う。Apple シリコンの Mac でも同じ
   - モニターの見つけ方：EDID（EIZO は USB）の製造元と番号を、機種の表と照らし合わせる。表にないモニターには送らない
 - **画面（React）**：パネルと設定。起動した OS で見た目（B か C）を切り替える
@@ -391,6 +409,12 @@ Windows 11（NVIDIA、DisplayPort）から：
 - いちばん下に「バージョン 0.1.0」と「更新を確かめる」を置く
 - 押すと「確かめています…」、その後に「最新の版です」か「新しい版 0.2.0」と「更新する」。失敗したら「確かめられませんでした」と出す
 - パネルで「あとで」を押した後も、ここからはいつでも更新できる
+
+### Windows 版をリリースするまで
+
+更新情報に Windows の分がないので、確かめても必ず失敗する。そこで Windows では、設定の窓に版の番号だけを出し、「更新を確かめる」は出さない。自動の確認もしない（2026-12-22、持ち主が選んだ）。パネルの更新の行は、Windows の見た目でも用意してあり、新しい版が見つからないので出ない。
+
+Windows 版をリリースするときは、`release.yml` のビルドの一覧に足すのと一緒に、`updates.rs` の `DELIVERED` を直す。Mac と同じ動きになる。
 
 ### 既知の制限：管理者の許可が要る Mac
 

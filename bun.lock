@@ -6,6 +6,7 @@
       "name": "app-template",
       "dependencies": {
         "@fontsource/ibm-plex-sans-jp": "^5.3.2",
+        "@fontsource/murecho": "^5.3.2",
         "@tauri-apps/api": "^2",
         "cn": "^0.5.2",
         "react": "^19",
@@ -95,6 +96,8 @@
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
     "@fontsource/ibm-plex-sans-jp": ["@fontsource/ibm-plex-sans-jp@5.3.2", "", {}, "sha512-ddUbEhQwY1Bnve3eOKWnHxYciVPytD2SWlO37PahSdm7kcgdA/PGnBeXOWyLRNpTEOHuBthDOfNAyO/nDqUEhw=="],
+
+    "@fontsource/murecho": ["@fontsource/murecho@5.3.2", "", {}, "sha512-pIuwLHlYLxFLM6iK9xfjNAzryyeIOIsMfckYlDXtp5Pt99pLy3N/8wMWVDeVFqpCTmjc72c+9R/cx8Lv3eAFBw=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 

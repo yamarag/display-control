@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { UpdateState } from "@/lib/backend";
+import type { Platform } from "@/lib/platform";
 import { fakeBackend, monitor } from "@/test/fakeBackend";
 import { Panel } from "./Panel";
 
 /** 開いた時点の更新の状態を決めて、パネルを出す */
-async function openPanel(update: Partial<UpdateState> = {}) {
+async function openPanel(update: Partial<UpdateState> = {}, platform: Platform = "mac") {
   const fake = fakeBackend([monitor("lg", "45GX950A-B", ["USB-C", "DisplayPort"])]);
   fake.sendUpdate(update);
-  render(<Panel backend={fake.backend} platform="mac" />);
+  render(<Panel backend={fake.backend} platform={platform} />);
   await act(async () => {});
   return fake;
 }
@@ -20,11 +21,16 @@ it("新しい版がなければ、何も出さない", async () => {
   expect(row()).not.toBeInTheDocument();
 });
 
-it("新しい版があれば、いちばん下に出す", async () => {
-  await openPanel({ newVersion: "0.2.0" });
+it.each([
+  { platform: "mac", settings: "ショートカットを設定…" },
+  { platform: "windows", settings: "設定" },
+] as const)("新しい版があれば、いちばん下に出す（$platform）", async ({ platform, settings }) => {
+  await openPanel({ newVersion: "0.2.0" }, platform);
   expect(row()).toHaveTextContent("新しい版 0.2.0");
-  const names = screen.getAllByRole("button").map((element) => element.textContent);
-  expect(names).toEqual(["USB-C", "DisplayPort", "ショートカットを設定…", "あとで", "更新する"]);
+  const names = screen
+    .getAllByRole("button")
+    .map((element) => element.getAttribute("aria-label") ?? element.textContent);
+  expect(names).toEqual(["USB-C", "DisplayPort", settings, "あとで", "更新する"]);
 });
 
 it("「あとで」を押すと頼み、消えた後は開き直しても出さない", async () => {

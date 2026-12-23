@@ -9,6 +9,15 @@ pub fn identify(models: &'static [Model], edid: &[u8]) -> Option<&'static Model>
     }
     let manufacturer = [block[8], block[9]];
     let product = u16::from_le_bytes([block[10], block[11]]);
+    find_model(models, manufacturer, product)
+}
+
+/// Finds the model switched over DDC by the two manufacturer bytes and the product code of an EDID.
+pub fn find_model(
+    models: &'static [Model],
+    manufacturer: [u8; 2],
+    product: u16,
+) -> Option<&'static Model> {
     models.iter().find(|m| match &m.method {
         Method::Ddc {
             manufacturer: mfg,
@@ -75,6 +84,15 @@ mod tests {
 
     fn id_of(mfg: [u8; 2], product: u16) -> Option<&'static str> {
         identify(TEST_MODELS, &sample_edid(mfg, product)).map(|m| m.id)
+    }
+
+    #[test]
+    fn the_45gx950a_is_found_on_every_port_it_was_read_on() {
+        // The number depends on the port: USB-C, then DisplayPort.
+        for product in [0x9E9F, 0x9E9D] {
+            let model = identify(crate::monitor::MODELS, &sample_edid([0x1E, 0x6D], product));
+            assert_eq!(model.map(|m| m.id), Some("45gx950a"), "{product:04X}");
+        }
     }
 
     #[test]

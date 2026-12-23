@@ -16,6 +16,10 @@ const FIRST_CHECK: Duration = Duration::from_secs(30);
 const RETRY: Duration = Duration::from_secs(60 * 60);
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// Whether the releases have updates for this system. There is no Windows release yet, so a check
+/// there could only fail.
+const DELIVERED: bool = !cfg!(target_os = "windows");
+
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
@@ -39,6 +43,8 @@ pub enum UpdateProblem {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateState {
     pub current_version: String,
+    /// False where no updates are released. Then there is never a check.
+    pub delivered: bool,
     pub new_version: Option<String>,
     /// The owner chose "later". It lasts until the next start.
     pub dismissed: bool,
@@ -65,10 +71,11 @@ pub struct UpdateBook<U: Clone> {
 }
 
 impl<U: Clone> UpdateBook<U> {
-    pub fn new(current_version: String) -> Self {
+    pub fn new(current_version: String, delivered: bool) -> Self {
         Self {
             state: UpdateState {
                 current_version,
+                delivered,
                 new_version: None,
                 dismissed: false,
                 phase: Phase::Idle,
@@ -84,6 +91,9 @@ impl<U: Clone> UpdateBook<U> {
 
     /// Returns false when there must be no check now. One the owner did not ask for stays silent.
     pub fn begin_check(&mut self, by_owner: bool) -> bool {
+        if !self.state.delivered {
+            return false;
+        }
         match self.state.phase {
             Phase::Installing => return false,
             Phase::Checking if by_owner => return false,
@@ -171,7 +181,7 @@ pub struct Updates(Mutex<UpdateBook<Update>>);
 
 impl Updates {
     pub fn new(current_version: String) -> Self {
-        Self(Mutex::new(UpdateBook::new(current_version)))
+        Self(Mutex::new(UpdateBook::new(current_version, DELIVERED)))
     }
 
     /// Held only for a moment, never during a check or an install.
@@ -193,6 +203,9 @@ fn change<T>(app: &AppHandle, change: impl FnOnce(&mut UpdateBook<Update>) -> T)
 
 /// Checks from time to time as long as the app runs.
 pub fn start(app: &AppHandle) -> std::io::Result<()> {
+    if !DELIVERED {
+        return Ok(());
+    }
     let app = app.clone();
     let work = move || {
         let mut last_success = None;
@@ -284,7 +297,7 @@ mod tests {
     const HOUR: Duration = Duration::from_secs(60 * 60);
 
     fn book() -> UpdateBook<u8> {
-        UpdateBook::new("0.1.0".into())
+        UpdateBook::new("0.1.0".into(), true)
     }
 
     fn found(version: &str) -> Result<Option<(String, u8)>, ()> {
@@ -313,6 +326,17 @@ mod tests {
         book.finish_check(false, found("0.3.0"));
         assert_eq!(book.state().new_version.as_deref(), Some("0.3.0"));
         assert!(book.state().dismissed);
+    }
+
+    #[test]
+    fn never_checks_where_no_updates_are_delivered() {
+        let mut book = UpdateBook::<u8>::new("0.1.0".into(), false);
+        assert!(!book.begin_check(false));
+        assert!(!book.begin_check(true));
+        let state = book.state();
+        assert!(!state.delivered);
+        assert_eq!(state.phase, Phase::Idle);
+        assert_eq!(state.problem, None);
     }
 
     #[test]
@@ -447,6 +471,7 @@ mod tests {
             serde_json::to_value(book().state()).unwrap(),
             serde_json::json!({
                 "currentVersion": "0.1.0",
+                "delivered": true,
                 "newVersion": null,
                 "dismissed": false,
                 "phase": "idle",
