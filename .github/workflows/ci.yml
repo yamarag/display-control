@@ -11,7 +11,8 @@ permissions:
 concurrency:
   # On main every commit gets its own group, so no run is canceled or replaced.
   # On other branches a newer push cancels the older run.
-  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  # A run started by hand has its own group too, so it and a push do not cancel each other.
+  group: ci-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
