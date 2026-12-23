@@ -245,11 +245,15 @@ jobs:
         run: |
           tag=$GITHUB_REF_NAME
           # A second run of the same tag replaces its own draft, but never a published release.
-          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
-          if [ "$draft" = false ]; then
+          # Asks for the whole list, so that any failure stops here and only an answer without the
+          # tag means that there is none.
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100")
+          same=$(jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | "\(.draft) \(.id)"' <<< "$releases")
+          if grep -q '^false ' <<< "$same"; then
             echo "::error::$tag is already published."
             exit 1
-          elif [ "$draft" = true ]; then
-            gh release delete "$tag" --yes
           fi
+          for id in ${same//true /}; do
+            gh api -X DELETE "repos/$GH_REPO/releases/$id"
+          done
           gh release create "$tag" --draft --verify-tag --title "$tag" --generate-notes "$FILES"/*

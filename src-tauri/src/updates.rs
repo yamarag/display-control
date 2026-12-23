@@ -52,6 +52,18 @@ pub struct UpdateState {
     pub problem: Option<UpdateProblem>,
 }
 
+/// What a check found: the new version and what it takes to install it, or `None` when this one is
+/// the latest.
+type Found<U> = Result<Option<(String, U)>, ()>;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Install<U> {
+    Found(U),
+    /// The last install failed, perhaps because the version was withdrawn or replaced. Look again,
+    /// and pass the answer to [`UpdateBook::found_again`].
+    FindAgain,
+}
+
 /// What is known about updates. `U` is what it takes to install one.
 pub struct UpdateBook<U: Clone> {
     state: UpdateState,
@@ -94,8 +106,7 @@ impl<U: Clone> UpdateBook<U> {
         true
     }
 
-    /// `found` is the new version, or `None` when this one is the latest.
-    pub fn finish_check(&mut self, by_owner: bool, found: Result<Option<(String, U)>, ()>) {
+    pub fn finish_check(&mut self, by_owner: bool, found: Found<U>) {
         // The owner can start the install while a check is still on its way.
         if self.state.phase == Phase::Installing {
             return;
@@ -104,14 +115,16 @@ impl<U: Clone> UpdateBook<U> {
             self.state.phase = Phase::Idle;
         }
         match found {
-            Ok(found) => {
-                let (version, update) = found.unzip();
-                self.state.new_version = version;
-                self.update = update;
-            }
+            Ok(found) => self.set_found(found),
             Err(()) if by_owner => self.state.problem = Some(UpdateProblem::CheckFailed),
             Err(()) => {}
         }
+    }
+
+    fn set_found(&mut self, found: Option<(String, U)>) {
+        let (version, update) = found.unzip();
+        self.state.new_version = version;
+        self.update = update;
     }
 
     pub fn dismiss(&mut self) {
@@ -119,14 +132,34 @@ impl<U: Clone> UpdateBook<U> {
     }
 
     /// Returns what to install, or `None` when there is nothing or it has already started.
-    pub fn begin_install(&mut self) -> Option<U> {
+    pub fn begin_install(&mut self) -> Option<Install<U>> {
         if self.state.phase == Phase::Installing {
             return None;
         }
         let update = self.update.clone()?;
         self.state.phase = Phase::Installing;
-        self.state.problem = None;
-        Some(update)
+        Some(match self.state.problem.take() {
+            Some(UpdateProblem::InstallFailed) => Install::FindAgain,
+            _ => Install::Found(update),
+        })
+    }
+
+    /// Returns what to install. Without an answer the install has failed: what was found before is
+    /// not used again.
+    pub fn found_again(&mut self, found: Found<U>) -> Option<U> {
+        match found {
+            Ok(found) => {
+                self.set_found(found);
+                if self.update.is_none() {
+                    self.state.phase = Phase::Idle;
+                }
+                self.update.clone()
+            }
+            Err(()) => {
+                self.install_failed();
+                None
+            }
+        }
     }
 
     pub fn install_failed(&mut self) {
@@ -198,20 +231,23 @@ async fn check(app: &AppHandle, by_owner: bool) -> bool {
         return false;
     }
     let found = find(app).await;
-    if let Err(error) = &found {
-        eprintln!("could not check for updates: {error}");
-    }
-    let found = found
-        .map(|update| update.map(|update| (update.version.clone(), update)))
-        .map_err(|_| ());
     let succeeded = found.is_ok();
     change(app, |book| book.finish_check(by_owner, found));
     succeeded
 }
 
-async fn find(app: &AppHandle) -> tauri_plugin_updater::Result<Option<Update>> {
-    let updater = app.updater_builder().timeout(CHECK_TIMEOUT).build()?;
-    updater.check().await
+async fn find(app: &AppHandle) -> Found<Update> {
+    let answer = match app.updater_builder().timeout(CHECK_TIMEOUT).build() {
+        Ok(updater) => updater.check().await,
+        Err(error) => Err(error),
+    };
+    match answer {
+        Ok(update) => Ok(update.map(|update| (update.version.clone(), update))),
+        Err(error) => {
+            eprintln!("could not check for updates: {error}");
+            Err(())
+        }
+    }
 }
 
 #[tauri::command(async)]
@@ -227,7 +263,15 @@ pub async fn check_for_update(app: AppHandle) {
 /// Restarts the app when it worked.
 #[tauri::command]
 pub async fn install_update(app: AppHandle) {
-    let Some(mut update) = change(&app, UpdateBook::begin_install) else {
+    let update = match change(&app, UpdateBook::begin_install) {
+        Some(Install::Found(update)) => Some(update),
+        Some(Install::FindAgain) => {
+            let found = find(&app).await;
+            change(&app, |book| book.found_again(found))
+        }
+        None => None,
+    };
+    let Some(mut update) = update else {
         return;
     };
     update.timeout = Some(DOWNLOAD_TIMEOUT);
@@ -352,7 +396,7 @@ mod tests {
         assert_eq!(book().begin_install(), None);
 
         let mut book = book_with_update();
-        assert_eq!(book.begin_install(), Some(1));
+        assert_eq!(book.begin_install(), Some(Install::Found(1)));
         assert_eq!(book.state().phase, Phase::Installing);
         assert_eq!(book.begin_install(), None);
     }
@@ -361,7 +405,7 @@ mod tests {
     fn a_check_that_ends_during_the_install_changes_nothing() {
         let mut book = book_with_update();
         assert!(book.begin_check(true));
-        assert_eq!(book.begin_install(), Some(1));
+        assert_eq!(book.begin_install(), Some(Install::Found(1)));
         let installing = book.state();
         book.finish_check(true, Ok(None));
         assert_eq!(book.state(), installing);
@@ -369,8 +413,8 @@ mod tests {
         assert!(!book.begin_check(false));
     }
 
-    #[test]
-    fn a_failed_install_can_be_tried_again() {
+    /// A book in which installing 0.2.0 failed and the owner chose to try again.
+    fn book_trying_again() -> UpdateBook<u8> {
         let mut book = book_with_update();
         book.begin_install();
         book.install_failed();
@@ -379,8 +423,37 @@ mod tests {
         assert_eq!(state.problem, Some(UpdateProblem::InstallFailed));
         assert_eq!(state.new_version.as_deref(), Some("0.2.0"));
 
-        assert_eq!(book.begin_install(), Some(1));
+        assert_eq!(book.begin_install(), Some(Install::FindAgain));
+        assert_eq!(book.state().phase, Phase::Installing);
         assert_eq!(book.state().problem, None);
+        book
+    }
+
+    #[test]
+    fn trying_again_installs_what_is_offered_now() {
+        let mut book = book_trying_again();
+        assert_eq!(book.found_again(Ok(Some(("0.3.0".into(), 2)))), Some(2));
+        assert_eq!(book.state().phase, Phase::Installing);
+        assert_eq!(book.state().new_version.as_deref(), Some("0.3.0"));
+    }
+
+    #[test]
+    fn trying_again_offers_nothing_when_the_version_was_withdrawn() {
+        let mut book = book_trying_again();
+        assert_eq!(book.found_again(Ok(None)), None);
+        assert_eq!(book.state(), self::book().state());
+        assert_eq!(book.begin_install(), None);
+    }
+
+    #[test]
+    fn trying_again_never_falls_back_to_the_old_find() {
+        let mut book = book_trying_again();
+        assert_eq!(book.found_again(Err(())), None);
+        let state = book.state();
+        assert_eq!(state.phase, Phase::Idle);
+        assert_eq!(state.problem, Some(UpdateProblem::InstallFailed));
+        assert_eq!(state.new_version.as_deref(), Some("0.2.0"));
+        assert_eq!(book.begin_install(), Some(Install::FindAgain));
     }
 
     #[test]
