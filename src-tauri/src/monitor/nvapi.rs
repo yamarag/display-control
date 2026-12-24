@@ -44,9 +44,10 @@ const fn struct_version<T>(version: u32) -> u32 {
 /// The NVIDIA GPUs of this PC.
 pub trait Gpus {
     type Gpu: Copy;
-    fn all(&self) -> Vec<Self::Gpu>;
+    /// `None` if the driver does not answer, here and below.
+    fn all(&self) -> Option<Vec<Self::Gpu>>;
     /// One bit for each output with a monitor.
-    fn connected_outputs(&self, gpu: Self::Gpu) -> u32;
+    fn connected_outputs(&self, gpu: Self::Gpu) -> Option<u32>;
     fn edid(&self, gpu: Self::Gpu, output: u32) -> Option<Vec<u8>>;
     fn write(&self, gpu: Self::Gpu, output: u32, packet: [u8; 7]) -> bool;
 }
@@ -90,22 +91,26 @@ pub fn write_request(output: u32, packet: &mut [u8; 7]) -> NvI2cInfoV3 {
 pub fn send(gpus: &impl Gpus, target: Target) -> Result<(), SwitchError> {
     let packet = packet_for(target).ok_or(SwitchError::Unsupported)?;
     let mut found = Vec::new();
-    let mut unreadable = false;
-    for gpu in gpus.all() {
+    let all = gpus.all();
+    // Whether the driver left something out, which may be the monitor.
+    let mut incomplete = all.is_none();
+    for gpu in all.unwrap_or_default() {
         let connected = gpus.connected_outputs(gpu);
+        incomplete |= connected.is_none();
+        let connected = connected.unwrap_or_default();
         for output in (0..u32::BITS).map(|bit| 1 << bit) {
             if connected & output == 0 {
                 continue;
             }
             match gpus.edid(gpu, output) {
                 Some(edid) => found.extend(identify(MODELS, &edid).map(|m| (gpu, output, m))),
-                None => unreadable = true,
+                None => incomplete = true,
             }
         }
     }
     let is_target = |(_, _, model): &(_, _, &Model)| model.id == target.model.id;
     let (gpu, output, _) = only_one(found, is_target).map_err(|error| match error {
-        SwitchError::MonitorNotFound if !unreadable => SwitchError::NotOnNvidia,
+        SwitchError::MonitorNotFound if !incomplete => SwitchError::NotOnNvidia,
         _ => error,
     })?;
     if gpus.write(gpu, output, packet) {
@@ -242,20 +247,19 @@ mod library {
     impl Gpus for Nvapi {
         type Gpu = Gpu;
 
-        fn all(&self) -> Vec<Gpu> {
+        fn all(&self) -> Option<Vec<Gpu>> {
             let mut gpus = [Gpu(null_mut()); MAX_GPUS];
             let mut count = 0;
             // SAFETY: the array has the length NVAPI requires, and the count is writable.
             let status = unsafe { (self.enum_physical_gpus)(&mut gpus, &mut count) };
-            let count = if status == OK { count as usize } else { 0 };
-            gpus.into_iter().take(count).collect()
+            (status == OK).then(|| gpus.into_iter().take(count as usize).collect())
         }
 
-        fn connected_outputs(&self, gpu: Gpu) -> u32 {
+        fn connected_outputs(&self, gpu: Gpu) -> Option<u32> {
             let mut outputs = 0;
             // SAFETY: the handle comes from `all`, and the mask is writable.
             let status = unsafe { (self.get_connected_outputs)(gpu, &mut outputs) };
-            if status == OK { outputs } else { 0 }
+            (status == OK).then_some(outputs)
         }
 
         fn edid(&self, gpu: Gpu, output: u32) -> Option<Vec<u8>> {
@@ -327,6 +331,8 @@ mod tests {
     /// For each GPU, the outputs with a monitor and its EDID. Remembers what was written.
     struct FakeGpus {
         gpus: Vec<Vec<(u32, Option<Vec<u8>>)>>,
+        lists_gpus: bool,
+        lists_outputs: bool,
         accepts: bool,
         written: RefCell<Vec<(usize, u32, [u8; 7])>>,
     }
@@ -335,6 +341,8 @@ mod tests {
         fn new(gpus: Vec<Vec<(u32, Option<Vec<u8>>)>>) -> Self {
             Self {
                 gpus,
+                lists_gpus: true,
+                lists_outputs: true,
                 accepts: true,
                 written: RefCell::default(),
             }
@@ -344,12 +352,13 @@ mod tests {
     impl Gpus for FakeGpus {
         type Gpu = usize;
 
-        fn all(&self) -> Vec<usize> {
-            (0..self.gpus.len()).collect()
+        fn all(&self) -> Option<Vec<usize>> {
+            self.lists_gpus.then(|| (0..self.gpus.len()).collect())
         }
 
-        fn connected_outputs(&self, gpu: usize) -> u32 {
-            self.gpus[gpu].iter().fold(0, |mask, (bit, _)| mask | bit)
+        fn connected_outputs(&self, gpu: usize) -> Option<u32> {
+            let outputs = self.gpus[gpu].iter().fold(0, |mask, (bit, _)| mask | bit);
+            self.lists_outputs.then_some(outputs)
         }
 
         fn edid(&self, gpu: usize, output: u32) -> Option<Vec<u8>> {
@@ -404,6 +413,20 @@ mod tests {
         ];
         for (gpus, error) in cases {
             let gpus = FakeGpus::new(gpus);
+            assert_eq!(send(&gpus, display_port()), Err(error));
+            assert!(gpus.written.borrow().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_driver_that_does_not_answer_says_nothing_about_the_port() {
+        let connected = || FakeGpus::new(vec![vec![(1, Some(edid(LG)))]]);
+        let mut no_gpus = connected();
+        no_gpus.lists_gpus = false;
+        let mut no_outputs = connected();
+        no_outputs.lists_outputs = false;
+        for gpus in [no_gpus, no_outputs] {
+            let error = SwitchError::MonitorNotFound;
             assert_eq!(send(&gpus, display_port()), Err(error));
             assert!(gpus.written.borrow().is_empty());
         }

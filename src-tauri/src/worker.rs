@@ -272,9 +272,16 @@ pub const AUTOSTART_REMOVED: &str = "autostart-removed";
 /// The settings are saved first: if they cannot be saved, this would happen again on every start.
 /// Installing the app again after an uninstall counts as the first time.
 pub fn initialize_autostart(settings: &mut Settings, path: &Path, enable: impl FnOnce() -> bool) {
-    // Only when the file is gone: otherwise it would overrule the owner on every start.
-    if std::fs::remove_file(path.with_file_name(AUTOSTART_REMOVED)).is_ok() {
-        settings.autostart_initialized = false;
+    let removed = path.with_file_name(AUTOSTART_REMOVED);
+    if removed.exists() {
+        let mut first_time = settings.clone();
+        first_time.autostart_initialized = false;
+        // Tried again on the next start if the settings cannot be saved. Nothing is turned on while
+        // the file is there: that would overrule the owner on every start.
+        if first_time.save(path).is_err() || std::fs::remove_file(removed).is_err() {
+            return;
+        }
+        *settings = first_time;
     }
     if settings.autostart_initialized {
         return;
@@ -871,6 +878,32 @@ mod tests {
         }
         assert_eq!(calls, 1);
         assert!(settings.autostart_initialized);
+    }
+
+    #[test]
+    fn autostart_after_an_uninstall_waits_until_the_settings_can_be_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let initialized = Settings {
+            autostart_initialized: true,
+            ..Settings::default()
+        };
+        initialized.save(&path).unwrap();
+        std::fs::write(dir.path().join(AUTOSTART_REMOVED), "").unwrap();
+        // A folder in place of the temporary file, so saving fails.
+        let blocker = dir.path().join("settings.json.tmp");
+        std::fs::create_dir(&blocker).unwrap();
+        initialize_autostart(&mut Settings::load(&path), &path, || {
+            panic!("must not be turned on")
+        });
+
+        std::fs::remove_dir(&blocker).unwrap();
+        let mut calls = 0;
+        initialize_autostart(&mut Settings::load(&path), &path, || {
+            calls += 1;
+            true
+        });
+        assert_eq!(calls, 1);
     }
 
     #[test]
