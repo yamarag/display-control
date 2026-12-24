@@ -23,6 +23,8 @@ pub enum SwitchError {
     SameModelTwice,
     SharedShortcut,
     SendFailed,
+    /// Windows sees the monitor, but it is not on an NVIDIA graphics card.
+    NotOnNvidia,
     Unsupported,
 }
 

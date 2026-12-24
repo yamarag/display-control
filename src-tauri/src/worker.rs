@@ -262,9 +262,27 @@ pub fn pick_target(candidates: &[Target], connected: &[&Model]) -> Result<Target
     }
 }
 
+/// The name of the start at login. The uninstaller removes it by this name (`windows/hooks.nsh`).
+pub const AUTOSTART_NAME: &str = "display-control";
+
+/// A file the Windows uninstaller leaves next to the settings after removing the start at login.
+pub const AUTOSTART_REMOVED: &str = "autostart-removed";
+
 /// Turns on the start at login the first time only, so it stays off once the owner turns it off.
 /// The settings are saved first: if they cannot be saved, this would happen again on every start.
+/// Installing the app again after an uninstall counts as the first time.
 pub fn initialize_autostart(settings: &mut Settings, path: &Path, enable: impl FnOnce() -> bool) {
+    let removed = path.with_file_name(AUTOSTART_REMOVED);
+    if removed.exists() {
+        let mut first_time = settings.clone();
+        first_time.autostart_initialized = false;
+        // Tried again on the next start if the settings cannot be saved. Nothing is turned on while
+        // the file is there: that would overrule the owner on every start.
+        if first_time.save(path).is_err() || std::fs::remove_file(removed).is_err() {
+            return;
+        }
+        *settings = first_time;
+    }
     if settings.autostart_initialized {
         return;
     }
@@ -838,6 +856,60 @@ mod tests {
         }
         assert_eq!(calls, 1);
         assert!(settings.autostart_initialized);
+    }
+
+    #[test]
+    fn autostart_is_turned_on_once_more_after_an_uninstall() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let mut settings = Settings {
+            autostart_initialized: true,
+            ..Settings::default()
+        };
+        settings.save(&path).unwrap();
+        std::fs::write(dir.path().join(AUTOSTART_REMOVED), "").unwrap();
+        let mut calls = 0;
+        for _ in 0..2 {
+            initialize_autostart(&mut settings, &path, || {
+                calls += 1;
+                true
+            });
+            settings = Settings::load(&path);
+        }
+        assert_eq!(calls, 1);
+        assert!(settings.autostart_initialized);
+    }
+
+    #[test]
+    fn autostart_after_an_uninstall_waits_until_the_settings_can_be_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let initialized = Settings {
+            autostart_initialized: true,
+            ..Settings::default()
+        };
+        initialized.save(&path).unwrap();
+        std::fs::write(dir.path().join(AUTOSTART_REMOVED), "").unwrap();
+        // A folder in place of the temporary file, so saving fails.
+        let blocker = dir.path().join("settings.json.tmp");
+        std::fs::create_dir(&blocker).unwrap();
+        initialize_autostart(&mut Settings::load(&path), &path, || {
+            panic!("must not be turned on")
+        });
+
+        std::fs::remove_dir(&blocker).unwrap();
+        let mut calls = 0;
+        initialize_autostart(&mut Settings::load(&path), &path, || {
+            calls += 1;
+            true
+        });
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn the_uninstaller_knows_the_name_of_the_autostart() {
+        let hooks = include_str!("../windows/hooks.nsh");
+        assert!(hooks.contains(&format!("!define AUTOSTART_NAME \"{AUTOSTART_NAME}\"")));
     }
 
     #[test]

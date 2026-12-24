@@ -2,7 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type SwitchError =
-  "monitorNotFound" | "sameModelTwice" | "sharedShortcut" | "sendFailed" | "unsupported";
+  | "monitorNotFound"
+  | "sameModelTwice"
+  | "sharedShortcut"
+  | "sendFailed"
+  | "notOnNvidia"
+  | "unsupported";
 
 export type ShortcutError = "invalid" | "needsModifier" | "duplicate" | "inUse" | "saveFailed";
 

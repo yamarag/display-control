@@ -49,7 +49,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "windows": { "nsis": { "languages": ["Japanese"] } }
+    "windows": { "nsis": { "languages": ["Japanese"], "installerHooks": "windows/hooks.nsh" } }
   },
   "plugins": {
     "updater": {
