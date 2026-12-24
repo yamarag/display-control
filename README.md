@@ -83,8 +83,7 @@ gh workflow run ci.yml --ref <ブランチ>
 | `src-tauri/`                    | Tauri 2 の Rust 側（クレート `display-control`、ライブラリ `display_control_lib`）。窓・アイコン・権限の設定は `tauri.conf.json` と `capabilities/`                                                              |
 | `tests/scripts/`                | フックとスクリプトのテスト                                                                                                                                                                                       |
 | `.github/workflows/ci.yml`      | [shared-workflows](https://github.com/yamarag/shared-workflows) の `web`・`secrets`・`rust`（Linux・Mac・Windows）を呼ぶ。手で動かすと、Windows 用のインストーラーも作る。ほかのジョブは技術を足したら有効にする |
-| `scripts/release/`              | リリースのワークフローが使うスクリプト（版の番号とタグ、署名の確かめ、更新情報 `latest.json` の作成）                                                                                                            |
-| `.github/workflows/release.yml` | タグからリリースの下書きを作る。中身は、ほかのアプリでも使える形の `release-tauri.yml`                                                                                                                           |
+| `.github/workflows/release.yml` | タグからリリースの下書きを作る。中身は shared-workflows の `release-tauri.yml`                                                                                                                                   |
 | `.github/dependabot.yml`        | GitHub Actions（shared-workflows のバージョンを含む）を月1回更新する                                                                                                                                             |
 
 技術を足したら、この表に足す。
