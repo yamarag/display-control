@@ -3,6 +3,8 @@ pub mod panel;
 pub mod settings;
 pub mod shortcuts;
 pub mod switcher;
+#[cfg(all(test, target_os = "windows"))]
+mod uninstall_hook;
 pub mod updates;
 pub mod worker;
 
@@ -23,7 +25,7 @@ use settings::Settings;
 use shortcuts::{Registrar, ShortcutState};
 use switcher::Switcher;
 use updates::Updates;
-use worker::{Job, Jobs, Reporter, SwitchResult, Worker, initialize_autostart};
+use worker::{AUTOSTART_NAME, Job, Jobs, Reporter, SwitchResult, Worker, initialize_autostart};
 
 struct OsShortcuts(AppHandle);
 
@@ -208,7 +210,7 @@ pub fn run() {
         }))
         .plugin(
             tauri_plugin_autostart::Builder::new()
-                .app_name("display-control")
+                .app_name(AUTOSTART_NAME)
                 .build(),
         )
         .plugin(
