@@ -55,7 +55,6 @@ export function fakeBackend(monitors: MonitorInfo[] = [], shortcuts: ShortcutSta
   const updateChanged = channel<UpdateState>();
   let update: UpdateState = {
     currentVersion: "0.1.0",
-    delivered: true,
     newVersion: null,
     dismissed: false,
     phase: "idle",

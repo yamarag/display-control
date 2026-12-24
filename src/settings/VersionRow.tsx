@@ -3,7 +3,7 @@ import { smallButton } from "@/components/smallButton";
 import type { Backend, UpdateState } from "@/lib/backend";
 import { describeUpdate, useUpdate } from "@/lib/useUpdate";
 
-/** 今の版の番号と、更新の確認（配っている OS だけ）。パネルで「あとで」を押した後も、ここからは更新できる */
+/** 今の版の番号と、更新の確認。パネルで「あとで」を押した後も、ここからは更新できる */
 export function VersionRow({ backend }: { backend: Backend }) {
   const { state } = useUpdate(backend);
   /** 窓を開いてから、確かめ終わった */
@@ -41,8 +41,7 @@ export function VersionRow({ backend }: { backend: Backend }) {
   );
 }
 
-function describeCheck({ delivered, phase, problem }: UpdateState, checked: boolean) {
-  if (!delivered) return { message: null, action: null };
+function describeCheck({ phase, problem }: UpdateState, checked: boolean) {
   if (phase === "checking") return { message: "確かめています…", action: null };
   const result = problem === "checkFailed" ? "確かめられませんでした" : "最新の版です";
   return { message: checked ? result : null, action: "更新を確かめる" };

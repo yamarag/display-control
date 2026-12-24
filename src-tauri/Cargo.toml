@@ -1,6 +1,6 @@
 [package]
 name = "display-control"
-version = "0.1.1"
+version = "0.2.0"
 description = "Switch monitor inputs from the menu bar or the system tray"
 authors = []
 license = ""
