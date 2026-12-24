@@ -3,9 +3,9 @@
 //! NVAPI is used for nothing but sending a command to a monitor in the table. Monitors are found
 //! without it (see `windows_displays`), so that opening the panel never asks the graphics driver.
 
-use super::{MODELS, SwitchError, Target, identify, only_one, packet_for};
+use super::{MODELS, Model, SwitchError, Target, identify, only_one, packet_for};
 #[cfg(target_os = "windows")]
-use super::{Model, MonitorLink, windows_displays};
+use super::{MonitorLink, windows_displays};
 
 pub const MONITOR_WRITE_ADDRESS: u8 = 0x6E;
 
@@ -85,22 +85,29 @@ pub fn write_request(output: u32, packet: &mut [u8; 7]) -> NvI2cInfoV3 {
     }
 }
 
-/// Sends the command once to the only monitor of the target's model.
+/// Sends the command once to the only monitor of the target's model. The caller has checked that
+/// Windows sees that monitor.
 pub fn send(gpus: &impl Gpus, target: Target) -> Result<(), SwitchError> {
     let packet = packet_for(target).ok_or(SwitchError::Unsupported)?;
     let mut found = Vec::new();
+    let mut unreadable = false;
     for gpu in gpus.all() {
         let connected = gpus.connected_outputs(gpu);
         for output in (0..u32::BITS).map(|bit| 1 << bit) {
-            if connected & output != 0
-                && let Some(edid) = gpus.edid(gpu, output)
-                && let Some(model) = identify(MODELS, &edid)
-            {
-                found.push((gpu, output, model));
+            if connected & output == 0 {
+                continue;
+            }
+            match gpus.edid(gpu, output) {
+                Some(edid) => found.extend(identify(MODELS, &edid).map(|m| (gpu, output, m))),
+                None => unreadable = true,
             }
         }
     }
-    let (gpu, output, _) = only_one(found, |(_, _, model)| model.id == target.model.id)?;
+    let is_target = |(_, _, model): &(_, _, &Model)| model.id == target.model.id;
+    let (gpu, output, _) = only_one(found, is_target).map_err(|error| match error {
+        SwitchError::MonitorNotFound if !unreadable => SwitchError::NotOnNvidia,
+        _ => error,
+    })?;
     if gpus.write(gpu, output, packet) {
         Ok(())
     } else {
@@ -379,8 +386,13 @@ mod tests {
     #[test]
     fn sends_nothing_without_exactly_one_monitor_of_the_model() {
         let cases = [
-            (vec![], SwitchError::MonitorNotFound),
-            (vec![vec![]], SwitchError::MonitorNotFound),
+            (vec![], SwitchError::NotOnNvidia),
+            (vec![vec![]], SwitchError::NotOnNvidia),
+            (
+                vec![vec![(2, Some(edid(0x1234)))]],
+                SwitchError::NotOnNvidia,
+            ),
+            // The one that cannot be read may be the monitor.
             (
                 vec![vec![(1, None), (2, Some(edid(0x1234)))]],
                 SwitchError::MonitorNotFound,

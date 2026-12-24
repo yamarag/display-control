@@ -210,6 +210,10 @@ describe.each<[Platform, string, string, string]>([
       ],
       ["sameModelTwice", "同じ機種が2台つながっているため、切り替えられません"],
       ["sendFailed", "切り替えの命令を送れませんでした"],
+      [
+        "notOnNvidia",
+        "このつなぎ方では切り替えられません。NVIDIA のグラフィックスボードの端子につないでください",
+      ],
       ["unsupported", unsupported],
     ])("%s の文言を出し、光らせず、次に送れたら消す", async (error, message) => {
       const { backend, sendSwitchResult } = await renderPanel();

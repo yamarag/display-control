@@ -7,6 +7,8 @@ export const switchErrorMessages: Record<SwitchError, string> = {
     "つながっている複数のモニターで、同じショートカットを使っています。設定で変えてください",
   sameModelTwice: "同じ機種が2台つながっているため、切り替えられません",
   sendFailed: "切り替えの命令を送れませんでした",
+  notOnNvidia:
+    "このつなぎ方では切り替えられません。NVIDIA のグラフィックスボードの端子につないでください",
   unsupported: "この PC からの切り替えには、まだ対応していません",
 };
 
