@@ -121,7 +121,7 @@ impl Installed {
         let installed = Self { folder, name, data };
 
         let hooks = Path::new(env!("CARGO_MANIFEST_DIR")).join(r"windows\hooks.nsh");
-        let setup = installed.folder.path().join("setup.exe");
+        let setup = installed.folder.path().join("test_x64-setup.exe");
         let script = INSTALLER
             .replace("@NAME@", &installed.name)
             .replace("@HOOKS@", hooks.to_str().unwrap())
