@@ -50,7 +50,7 @@
 - **タグを付けるのも、下書きを公開するのも、持ち主の依頼があったときだけ行う。** 公開すると、入れてあるアプリに更新が届くため
 - 版の番号は `src-tauri/Cargo.toml` の `version` だけで決める。`tauri.conf.json` に `version` を足さない
 - 更新用の署名の秘密鍵とパスワードは、GitHub の `release` 環境の Secrets と持ち主だけが持つ。中身を聞かない、表示しない。`tauri.conf.json` の `pubkey` は公開してよい。変えると、入れてあるアプリが更新を受け取れなくなる
-- リリースのワークフローか `scripts/release/` を変えてブランチにプッシュすると、使い捨ての鍵で練習が走る。通ることを確かめる。`tauri.conf.json` や `src-tauri/Cargo.toml` だけを変えたときは走らないので、`gh workflow run release.yml --ref <ブランチ>` で動かす
+- リリースの中身（ビルド・署名の確かめ・下書き）は shared-workflows の `release-tauri.yml` にあり、直すときは shared-workflows で直して新しい版を出す。このリポジトリの `.github/workflows/release.yml`（呼ぶ版の番号を含む）を変えてブランチにプッシュすると、使い捨ての鍵で練習が走る。通ることを確かめる。`tauri.conf.json` や `src-tauri/Cargo.toml` だけを変えたときは走らないので、`gh workflow run release.yml --ref <ブランチ>` で動かす
 - 更新を手元で試すときは、別の識別名と手元のサーバーを使う。識別名が同じだと、普段使っているアプリの設定と自動起動に触れる
 
 ## 秘密情報
