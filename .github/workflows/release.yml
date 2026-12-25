@@ -25,7 +25,7 @@ jobs:
   release:
     permissions:
       contents: write
-    uses: yamarag/shared-workflows/.github/workflows/release-tauri.yml@54453c95dbb263ba35ac5bd655d41a4db7a4201e
+    uses: yamarag/shared-workflows/.github/workflows/release-tauri.yml@v1.2.0
     with:
       name: display-control
       publish: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
